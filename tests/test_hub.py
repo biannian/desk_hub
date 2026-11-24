@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from desk_hub.core import Store, TZ, attendance
 from desk_hub.server import app
 from desk_hub.adapter import convert
-from desk_hub.cursor_quota import normalize_cursor_usage
+from desk_hub.cursor_quota import normalize_cursor_usage, session_cookie
 from desk_hub.server import enabled_providers, visible_tasks
 from desk_hub.local_codex import LocalCodex
 from desk_hub.local_cursor import LocalCursor, read_cursor_read_state
@@ -276,6 +276,13 @@ def test_cursor_quota_windows():
     weekly = {"membershipType": "premium", "isUnlimited": False, "individualUsage": {"plan": {"totalPercentUsed": 0}}}
     period = {"billingCycleStart": "1792405460651", "billingCycleEnd": "1793010260651", "planUsage": {"totalPercentUsed": 7}}
     assert normalize_cursor_usage(weekly, period)[0]["remaining_percent"] == 93
+
+
+def test_opaque_cursor_session_cookie():
+    """不透明令牌用账号缓存里的用户编号拼会话，并不再编码令牌。@author Kai @date 2026/11/24 16:10"""
+    token = "curs_abc+def/ghi="
+    cookie = session_cookie(token, "auth0|user_01EXAMPLE")
+    assert cookie == "user_01EXAMPLE%3A%3A" + token
 
 
 def test_provider_selection(tmp_path):

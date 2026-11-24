@@ -13,13 +13,17 @@ import json
 import os
 import sqlite3
 import urllib.error
-import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
 SUMMARY_URL = "https://cursor.com/api/usage-summary"
 PERIOD_URL = "https://cursor.com/api/dashboard/get-current-period-usage"
+# 网页登录态过期后，用本地 refreshToken 换一把新的 accessToken
+REFRESH_URL = "https://api2.cursor.sh/oauth/token"
+# 不透明令牌没有 JWT sub 时，用户标识写在这份缓存里
+PROFILE_KEY = "cursorAuth/cachedScopedProfile"
+REFRESH_KEY = "cursorAuth/refreshToken"
 
 
 def state_database():
@@ -75,6 +79,79 @@ def _jwt_sub(token):
         return ""
     subject = data.get("sub") if isinstance(data, dict) else ""
     return subject if isinstance(subject, str) else ""
+
+
+def _user_id(subject):
+    """从 issuer|userId 里取出网页 Cookie 要的用户编号。
+
+    @param subject JWT sub 或 cachedScopedProfile.authId
+    @return 用户编号；没有分隔符时原样返回
+    @author Kai
+    @date 2026/11/24 16:10
+    """
+    text = str(subject or "").strip()
+    if "|" in text:
+        text = text.split("|")[-1].strip()
+    return text
+
+
+def _read_state_value(key, path=None):
+    """只读 Cursor 状态库里的一项。
+
+    @param key ItemTable 键名
+    @param path 可选状态库路径
+    @return 文本；没有或读失败时返回空串
+    @author Kai
+    @date 2026/11/24 16:10
+    """
+    path = path or state_database()
+    if not path:
+        return ""
+    try:
+        with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=1) as db:
+            row = db.execute("SELECT value FROM ItemTable WHERE key=?", (key,)).fetchone()
+    except (OSError, sqlite3.Error):
+        return ""
+    if not row or row[0] is None:
+        return ""
+    text = row[0].decode("utf-8", "replace") if isinstance(row[0], bytes) else str(row[0])
+    return text.strip().strip('"')
+
+
+def read_profile_user_id(path=None):
+    """读取不透明令牌对应的用户编号。
+
+    @param path 可选状态库路径
+    @return 用户编号；缓存里没有时返回空串
+    @author Kai
+    @date 2026/11/24 16:10
+    """
+    raw = _read_state_value(PROFILE_KEY, path)
+    if not raw:
+        return ""
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return ""
+    auth_id = data.get("authId") if isinstance(data, dict) else ""
+    return _user_id(auth_id if isinstance(auth_id, str) else "")
+
+
+def session_cookie(token, user_id=""):
+    """拼出网页额度接口要的会话 Cookie 值。
+
+    令牌本身不再做百分号编码，避免把不透明令牌里的符号改掉。
+
+    @param token 访问令牌
+    @param user_id 用户编号；JWT 可留空
+    @return WorkosCursorSessionToken 的值
+    @author Kai
+    @date 2026/11/24 16:10
+    """
+    identity = _user_id(user_id) or _user_id(_jwt_sub(token))
+    if identity:
+        return identity + "%3A%3A" + token
+    return token
 
 
 def _number(value):
@@ -237,23 +314,24 @@ def normalize_cursor_usage(summary, period=None):
     return period_windows
 
 
-def _request(url, token, method="GET", body=None):
+def _request(url, token, method="GET", body=None, user_id=""):
     """携带登录态请求 Cursor 用量接口。
 
     @param url 接口地址
     @param token 访问令牌
     @param method 请求方法
     @param body 可选 JSON 正文
+    @param user_id 不透明令牌对应的用户编号
     @return 解析后的对象
     @author Kai
-    @date 2026/11/20 09:25
+    @date 2026/11/24 16:10
     """
-    headers = {"Accept": "application/json", "User-Agent": "desk-hub", "Origin": "https://cursor.com"}
-    subject = _jwt_sub(token)
-    if subject:
-        headers["Cookie"] = "WorkosCursorSessionToken=" + urllib.parse.quote(subject + "::" + token, safe="")
-    else:
-        headers["Authorization"] = "Bearer " + token
+    headers = {
+        "Accept": "application/json",
+        "User-Agent": "Mozilla/5.0",
+        "Origin": "https://cursor.com",
+        "Cookie": "WorkosCursorSessionToken=" + session_cookie(token, user_id),
+    }
     data = None
     if body is not None:
         data = json.dumps(body).encode()
@@ -271,24 +349,54 @@ def _request(url, token, method="GET", body=None):
     return payload
 
 
-def fetch_usage(token):
+def fetch_usage(token, user_id=""):
     """读取套餐摘要，周额度账号再补当前周期。
 
     @param token 访问令牌
+    @param user_id 不透明令牌对应的用户编号
     @return 摘要和当前周期
     @author Kai
-    @date 2026/11/20 09:25
+    @date 2026/11/24 16:10
     """
-    summary = _request(SUMMARY_URL, token)
+    summary = _request(SUMMARY_URL, token, user_id=user_id)
     period = None
     membership = str(summary.get("membershipType") or "")
     summary_unused = summary.get("isUnlimited") is not True and _unused(normalize_cursor_usage(summary))
     if membership.startswith("unified_") or summary_unused:
         try:
-            period = _request(PERIOD_URL, token, "POST", {})
+            period = _request(PERIOD_URL, token, "POST", {}, user_id=user_id)
         except (RuntimeError, OSError, ValueError, TimeoutError):
             period = None
     return summary, period
+
+
+def refresh_session(refresh_token):
+    """用 refreshToken 换一把新的访问令牌。
+
+    @param refresh_token Cursor 保存在本地的刷新令牌
+    @return 新的访问令牌；服务要求重新登录时返回空串
+    @author Kai
+    @date 2026/11/24 16:10
+    """
+    if not refresh_token:
+        return ""
+    request = urllib.request.Request(
+        REFRESH_URL,
+        data=json.dumps({"grant_type": "refresh_token", "refresh_token": refresh_token}).encode(),
+        headers={"Accept": "application/json", "Content-Type": "application/json", "Origin": "https://cursor.com"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            raise RuntimeError("signed_out") from None
+        raise RuntimeError("quota_query_failed") from None
+    if not isinstance(payload, dict) or payload.get("shouldLogout") is True:
+        return ""
+    token = payload.get("access_token")
+    return token.strip() if isinstance(token, str) else ""
 
 
 class CursorQuota:
@@ -330,7 +438,17 @@ class CursorQuota:
             if not token:
                 self.status = "signed_out"
                 return
-            summary, period = fetch_usage(token)
+            user_id = read_profile_user_id()
+            try:
+                summary, period = fetch_usage(token, user_id)
+            except RuntimeError as exc:
+                if str(exc) != "signed_out":
+                    raise
+                # 旧的不透明令牌会被网页接口拒绝，先换票再查一次
+                token = refresh_session(_read_state_value(REFRESH_KEY))
+                if not token:
+                    raise RuntimeError("signed_out") from None
+                summary, period = fetch_usage(token, user_id)
             windows = normalize_cursor_usage(summary, period)
             if not windows:
                 raise RuntimeError("quota_missing")

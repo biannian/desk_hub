@@ -30,7 +30,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pytest
       - name: Run Python tests
-        run: python -m pytest -q tests
+        run: PYTHONPATH=.. python -m pytest -q tests
       - name: Check dashboard JavaScript syntax
         run: |
           node -e "const fs=require('fs'); const html=fs.readFileSync('static/index.html','utf8'); const scripts=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(x=>x[1]); if(!scripts.length) throw new Error('No inline dashboard script found'); for (const script of scripts) new Function(script); console.log('Dashboard JavaScript syntax OK');"

@@ -177,6 +177,68 @@ body.scene-active #taskQuota { opacity:0; pointer-events:none; }
 @media (prefers-reduced-motion: reduce) { #taskQuota { transition:none; } }
 /* 断线只显示低对比小字，不遮挡任务与屏保。@author Kai @date 2026/11/03 08:48 */
 #offline { left:auto; right:12px; bottom:5px; transform:none; padding:0; border:0; background:transparent; color:#718096; font-size:10px; pointer-events:none; }
+/* 空闲环境窗口：只有工作日、已上班且连续无任务时才启用；视频不抢占任务态。 */
+#ambientQuotaTitle { display:none; color:#a9ced8; font-size:11px; font-weight:800; letter-spacing:.12em; }
+#ambientTimes { display:none; width:100%; padding:10px 12px; border:2px solid #514174; background:#17132a; box-shadow:3px 3px 0 #05040c; }
+.ambient-time-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; color:#d9c9f3; font-size:12px; }
+.ambient-time-heading span { color:#91a3b8; font-size:10px; }
+.ambient-time-row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-top:1px solid #514174; color:#91a3b8; font-size:11px; }
+.ambient-time-row strong { color:#a9ff81; font-size:17px; font-weight:800; font-variant-numeric:tabular-nums; }
+#ambientPanel { display:none; min-width:0; min-height:0; flex-direction:column; gap:8px; padding:10px; border:2px solid #71608f; background:#17132a; box-shadow:4px 4px 0 #05040c; opacity:0; transform:translateY(8px); transition:opacity .28s ease, transform .28s ease; }
+#ambientPanel[hidden] { display:none !important; }
+.ambient-panel-heading, .ambient-panel-footer { display:flex; align-items:center; justify-content:space-between; gap:10px; min-width:0; }
+.ambient-panel-heading { color:#a9ced8; font-size:10px; letter-spacing:.08em; }
+.ambient-panel-heading > div { display:flex; align-items:center; gap:8px; min-width:0; }
+#ambientCategory { color:#e4d7ff; font-weight:800; }
+#ambientLocation, #ambientSource { color:#8292aa; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ambient-live-dot { width:7px; height:7px; flex:0 0 7px; border-radius:50%; background:#a9ff81; box-shadow:0 0 8px #a9ff8170; }
+#ambientPlayerWrap { position:relative; flex:1; min-height:0; overflow:hidden; background:#03040a; border:1px solid #514174; }
+#ambientPlayer { position:absolute; inset:0; width:100%; height:100%; }
+#ambientPlayer iframe, #ambientPlayer img { display:block; width:100%; height:100%; border:0; object-fit:cover; }
+#ambientPlayer iframe, #ambientPlayer img { pointer-events:none; }
+#ambientLoading { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#91a3b8; font-size:12px; background:linear-gradient(135deg,#100e22,#080a12); pointer-events:none; }
+#ambientLoading[hidden] { display:none; }
+.ambient-panel-footer strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#f7f4ff; font-size:13px; }
+.ambient-panel-footer span { flex:0 0 auto; font-size:10px; }
+body.ambient-mode main, body.ambient-leaving main {
+    display:grid; grid-template-columns:minmax(190px, 30%) minmax(0, 1fr);
+    grid-template-rows:minmax(0, 1fr); gap:12px; align-items:stretch;
+}
+body.ambient-mode main > div, body.ambient-leaving main > div {
+    grid-column:1; grid-row:1; order:0; min-width:0; min-height:0; overflow:hidden; display:flex; flex-direction:column;
+}
+body.ambient-mode #statusPanel > section:first-child, body.ambient-leaving #statusPanel > section:first-child {
+    height:100%; min-height:0; flex:1; display:flex; flex-direction:column; flex-wrap:nowrap;
+    align-items:stretch; justify-content:flex-start; gap:12px; overflow:auto;
+    padding:12px; border:2px solid #514174; background:#17132a;
+}
+body.ambient-mode #ambientQuotaTitle, body.ambient-leaving #ambientQuotaTitle { display:block; }
+body.ambient-mode #taskQuota, body.ambient-leaving #taskQuota {
+    width:100%; flex:0 0 auto; display:flex; flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:8px;
+}
+body.ambient-mode #taskQuota .quota-provider, body.ambient-leaving #taskQuota .quota-provider {
+    width:100%; display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:9px;
+}
+body.ambient-mode #taskQuota .quota-window, body.ambient-leaving #taskQuota .quota-window {
+    width:100%; flex-direction:row; justify-content:space-between; align-items:center;
+    padding:6px 0 0; border-left:0; border-top:1px solid #514174;
+}
+body.ambient-mode #attendanceSummary, body.ambient-leaving #attendanceSummary { display:none; }
+body.ambient-mode #ambientTimes, body.ambient-leaving #ambientTimes { display:block; }
+body.ambient-mode #agentPanel, body.ambient-leaving #agentPanel { display:none; }
+body.ambient-mode #ambientPanel, body.ambient-leaving #ambientPanel { display:flex; grid-column:2; grid-row:1; min-height:0; }
+body.ambient-mode #ambientPanel { opacity:1; transform:translateY(0); }
+body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
+@media (max-width:680px) and (orientation:landscape) {
+    body.ambient-mode main, body.ambient-leaving main { grid-template-columns:minmax(168px, 32%) minmax(0, 1fr); gap:8px; }
+    body.ambient-mode #statusPanel > section:first-child, body.ambient-leaving #statusPanel > section:first-child { padding:8px; gap:8px; }
+    .ambient-time-row strong { font-size:14px; }
+    #ambientPanel { padding:7px; gap:6px; }
+}
+@media (orientation:portrait) {
+    body.ambient-mode main, body.ambient-leaving main { display:flex; }
+}
+@media (prefers-reduced-motion:reduce) { #ambientPanel { transition:none; transform:none; } }
 </style>
 <header>
     <div><small>DESK / LIVE</small><h1>Agent 工作台</h1></div>
@@ -188,8 +250,26 @@ body.scene-active #taskQuota { opacity:0; pointer-events:none; }
 <div id="login"><input id="token" type="password" placeholder="输入 Windows 端访问令牌" autocomplete="off"> <button id="connect">连接看板</button><p class="muted">令牌仅保存于本机浏览器，不放入访问链接。</p></div>
 <div id="offline" hidden>离线 · 显示缓存</div>
 <main class="grid">
-    <div><section><div id="taskQuota" aria-label="AI 额度余量"><span>Codex · 暂无额度数据</span></div><div id="attendanceSummary"><div class="row"><h2>今日考勤</h2><span id="day" class="pill">状态未知</span></div><div id="countdown">等待连接</div><p id="attendanceState" class="muted"></p><div id="workProgress" hidden><div class="progressTrack"><div id="progressFill"></div></div><small id="progressText"></small></div><div id="facts" class="facts"></div><p class="verified-detail"><small id="verified"></small></p></div></section><section><h2>待你处理</h2><div id="attention" class="muted">暂无提醒</div></section></div>
-    <section><div class="row"><h2>开发动态</h2></div><div id="agents"></div><details id="history"><summary id="historyLabel">已结束任务</summary><div id="historyList"></div></details><div id="adapters" class="muted"></div></section>
+    <div id="statusPanel"><section>
+        <div id="ambientQuotaTitle">AI 额度</div>
+        <div id="taskQuota" aria-label="AI 额度余量"><span>Codex · 暂无额度数据</span></div>
+        <div id="attendanceSummary"><div class="row"><h2>今日考勤</h2><span id="day" class="pill">状态未知</span></div><div id="countdown">等待连接</div><p id="attendanceState" class="muted"></p><div id="workProgress" hidden><div class="progressTrack"><div id="progressFill"></div></div><small id="progressText"></small></div><div id="facts" class="facts"></div><p class="verified-detail"><small id="verified"></small></p></div>
+        <div id="ambientTimes" aria-label="今日考勤时间">
+            <div class="ambient-time-heading"><strong>今日考勤</strong><span id="ambientDay">工作日</span></div>
+            <div class="ambient-time-row"><span>上班打卡</span><strong id="ambientClockIn">--:--</strong></div>
+            <div class="ambient-time-row"><span>预计下班</span><strong id="ambientTarget">--:--</strong></div>
+            <div class="ambient-time-row"><span>实际下班</span><strong id="ambientClockOut">未打卡</strong></div>
+        </div>
+    </section><section><h2>待你处理</h2><div id="attention" class="muted">暂无提醒</div></section></div>
+    <section id="agentPanel"><div class="row"><h2>开发动态</h2></div><div id="agents"></div><details id="history"><summary id="historyLabel">已结束任务</summary><div id="historyList"></div></details><div id="adapters" class="muted"></div></section>
+    <section id="ambientPanel" hidden aria-label="空闲环境窗口">
+        <div class="ambient-panel-heading">
+            <div><span class="ambient-live-dot"></span><span id="ambientBadge">AMBIENT WINDOW</span><span id="ambientCategory">星空观测</span></div>
+            <span id="ambientLocation"></span>
+        </div>
+        <div id="ambientPlayerWrap"><div id="ambientPlayer"></div><div id="ambientLoading">正在连接远端画面…</div></div>
+        <div class="ambient-panel-footer"><strong id="ambientTitle">等待环境画面</strong><span id="ambientSource">静音 · 自动轮播</span></div>
+    </section>
 </main>
 <footer><span id="connection">未连接</span><span id="synced">尚未同步</span></footer>
 <canvas id="oledScene" hidden aria-label="Token 用量屏保，轻点查看任务监控"></canvas>
@@ -203,6 +283,33 @@ body.scene-active #taskQuota { opacity:0; pointer-events:none; }
     const noticeKey = (task) => task.tool + ":" + task.task_id + ":" + task.occurred_at;
     const needsReview = (task) => task.state === "completed" && !task.viewed && new Date(task.occurred_at).getTime() >= noticeSince && !viewed.has(noticeKey(task));
     const labels = {queued: "等待执行", running: "执行中", waiting_user: "等待确认", completed: "完成", failed: "失败", interrupted: "已中断", unknown: "未知"};
+    // 只在空闲态加载外部画面；视频使用官方 YouTube 嵌入播放器并强制静音。
+    // 来源由各观测站、机构或摄像头运营方发布，网络/直播排期变化时会自动轮换。
+    const AMBIENT_IDLE_MS = 5 * 60 * 1000;
+    const AMBIENT_ROTATE_MS = 8 * 60 * 1000;
+    const AMBIENT_SOURCES = [
+        {title:"阿塔卡马高原星空",category:"星空监测",location:"ALMA · 智利阿塔卡马",provider:"Asahi Shimbun / ALMA",videoId:"BVKRAzTSnB0",note:"全天候星空直播"},
+        {title:"木曾观测所流星监测",category:"星空监测",location:"东京大学木曾观测所 · 日本",provider:"Asahi Shimbun / Kiso Observatory",videoId:"_HZDjlfTuvQ",note:"全天候流星监测"},
+        {title:"全天空望远镜",category:"星空观测",location:"密苏里州 · 美国",provider:"SkiesLIVE",channelId:"UC58Uy2T1LpBHWas43CuOSDQ",kind:"conditional",note:"晴朗夜晚开播，其他时段可能离线"},
+        {title:"全天空相机图像",category:"星空观测",location:"SkiesLIVE Observatory · 美国",provider:"SkiesLIVE",type:"image",url:"https://www.skieslive.com/allsky/allsky.jpg",note:"观测站图像更新，夜间更有看点"},
+        {title:"国际空间站地球视角",category:"太空与地球",location:"近地轨道",provider:"NASA",videoId:"zY-ep8L9KGQ",note:"官方 ISS 直播；信号切换时可能出现蓝屏或黑屏"},
+        {title:"甚大天线阵列",category:"太空与地球",location:"新墨西哥州 · 美国",provider:"VLA Today",videoId:"cIqrAg-p3Q0",note:"全天候射电望远镜阵列"},
+        {title:"深空无线电天线",category:"太空与地球",location:"波鸿天文台 · 德国",provider:"AMSAT-DL",videoId:"NKTeaeXVSS8",note:"深空无线电观测"},
+        {title:"欧洲与非洲云图",category:"太空与地球",location:"地球同步卫星视角",provider:"EUMETSAT",videoId:"nigtvuOspmM",note:"卫星视角观察云层变化"},
+        {title:"太阳实时观测",category:"太空与地球",location:"太阳观测台",provider:"SolarObservatory",videoId:"i7zv14fnZzc",note:"太阳表面与活动"},
+        {title:"水母馆",category:"海洋与生物",location:"Monterey Bay Aquarium · 美国",provider:"Monterey Bay Aquarium",videoId:"eQ_foBERmzA",kind:"scheduled",note:"当地时间每日 07:00–19:00 直播，其他时段可能播放预录画面"},
+        {title:"海藻森林",category:"海洋与生物",location:"Monterey Bay Aquarium · 美国",provider:"Monterey Bay Aquarium",videoId:"w3LjpFhySTg",kind:"scheduled",note:"当地时间每日 07:00–19:00 直播，其他时段可能播放预录画面"},
+        {title:"Redondo 海滩与码头",category:"世界实时窗口",location:"Redondo Beach · 加州",provider:"City of Redondo Beach",videoId:"TuVOKRP7IBA",note:"城市官方海岸摄像头"},
+        {title:"东京涩谷十字路口",category:"世界实时窗口",location:"Shibuya · 东京",provider:"ANNnewsCH / TV Asahi",videoId:"5B4LmH4JbnY",note:"电视台官方街景直播，频道暂停时可能离线"},
+        {title:"东京羽田机场跑道",category:"世界实时窗口",location:"Haneda Airport · 东京",provider:"朝日新聞LIVE",videoId:"_o2Ejpmets8",note:"机场与跑道实时视角，频道暂停时可能离线"},
+        {title:"纽约时代广场 4K",category:"世界实时窗口",location:"Times Square · 纽约",provider:"EarthCam",videoId:"ZxCeWQ3Lcig",note:"EarthCam 官方城市直播"},
+        {title:"夏威夷威基基海滩",category:"世界实时窗口",location:"Waikiki Beach · 檀香山",provider:"EarthCam",videoId:"z_Dn0wGfGSU",note:"海滩、钻石山与海面直播"},
+        {title:"Oceanside 海港",category:"世界实时窗口",location:"Oceanside Harbor · 加州",provider:"America's Boating Club Oceanside",channelId:"UCwtwNjuQsTiCK8EUJtJd8YQ",kind:"scheduled",note:"海港摄像头按当地时段切换视角，偶尔维护离线"},
+        {title:"全天空星流回放",category:"星空观测",location:"美国全天空相机",provider:"Norman Revere",videoId:"zmLWq5Ijg0A",kind:"replay",note:"近期 4K 全天空观测录像，非实时直播"}
+    ];
+    let ambientIdleSince = null, ambientActive = false, ambientRotateTimer = null;
+    let ambientImageRefreshTimer = null, ambientHideTimer = null, ambientLoadingTimer = null, ambientSourceRetryTimer = null;
+    let currentAmbientIndex = -1, currentAmbientSource = null;
     // 连接和缓存状态只保存在本设备；任务权威数据保存在 Windows SQLite。
     let token = localStorage.getItem("desk-hub-token") || "";
     let data = null, socket = null, online = false, lastMessage = 0, retry = null;
@@ -240,6 +347,142 @@ body.scene-active #taskQuota { opacity:0; pointer-events:none; }
         if (wrapped) value = wrapped[1];
         else value = value.replace(/<\/?user_query\b[^>]*>/gi, " ");
         return value.replace(/\s+/g, " ").trim();
+    }
+    /** 每个会话只取最新一轮，屏保与空闲判定沿用任务主屏的口径。 */
+    function latestSessionTasks() {
+        const sessions = new Map();
+        for (const task of (data?.agents || [])) {
+            if (task.title === "Guardian review") continue;
+            const key = task.tool + ":" + task.task_id.split(":")[0];
+            if (!sessions.has(key)) sessions.set(key, task);
+        }
+        return [...sessions.values()];
+    }
+    function hasOutstandingTasks() {
+        return latestSessionTasks().some(task => !["completed", "interrupted"].includes(task.state));
+    }
+    /** 工作时间判断沿用助手导出的上班、预计下班和实际下班卡，不自行推算工时。 */
+    function isAmbientWorkWindow(attendance) {
+        if (!attendance || !attendance.ok || attendance.workday !== true || !attendance.in_time || !attendance.target_time) return false;
+        const started = Date.parse(attendance.in_time), target = Date.parse(attendance.target_time), now = Date.now();
+        if (!Number.isFinite(started) || !Number.isFinite(target) || now < started || now >= target) return false;
+        const punchedOut = Date.parse(attendance.latest_out);
+        if (Number.isFinite(punchedOut) && punchedOut >= started) return false;
+        return true;
+    }
+    function updateAmbientTimes() {
+        const attendance = data?.attendance;
+        text("ambientDay", attendance?.workday === true ? "工作日" : attendance?.workday === false ? "休息日" : "状态未知");
+        text("ambientClockIn", attendance?.ok && attendance.in_time ? time(attendance.in_time) : "未打卡");
+        text("ambientTarget", attendance?.ok && attendance.target_time ? time(attendance.target_time) : "待确认");
+        text("ambientClockOut", attendance?.ok && attendance.latest_out ? time(attendance.latest_out) : "未打卡");
+    }
+    function nextAmbientSource() {
+        if (AMBIENT_SOURCES.length === 0) return null;
+        const choices = AMBIENT_SOURCES.map((source, index) => ({source, index})).filter(item => item.index !== currentAmbientIndex);
+        const picked = choices[Math.floor(Math.random() * choices.length)] || {source:AMBIENT_SOURCES[0], index:0};
+        currentAmbientIndex = picked.index;
+        return picked.source;
+    }
+    function stopAmbientPlayer() {
+        clearInterval(ambientImageRefreshTimer); ambientImageRefreshTimer = null;
+        clearTimeout(ambientLoadingTimer); ambientLoadingTimer = null;
+        clearTimeout(ambientSourceRetryTimer); ambientSourceRetryTimer = null;
+        el("ambientPlayer").replaceChildren();
+        el("ambientLoading").hidden = false;
+    }
+    function showAmbientSource(source) {
+        if (!ambientActive || !source) return;
+        currentAmbientSource = source;
+        stopAmbientPlayer();
+        text("ambientTitle", source.title);
+        text("ambientCategory", source.category);
+        text("ambientLocation", source.location);
+        const mediaLabel = source.kind === "replay" ? "精选回放" : source.type === "image" ? "实时图像" : source.kind === "scheduled" ? "定时直播 / 回放" : source.kind === "conditional" ? "条件直播" : "直播画面";
+        text("ambientSource", mediaLabel + " · " + source.provider);
+        el("ambientSource").title = source.note || source.provider;
+        const player = el("ambientPlayer");
+        if (source.type === "image") {
+            const image = document.createElement("img");
+            image.alt = source.title;
+            image.decoding = "async";
+            const refresh = () => { image.src = source.url + (source.url.includes("?") ? "&" : "?") + "desk_hub=" + Date.now(); };
+            image.onload = () => { if (ambientActive && currentAmbientSource === source) el("ambientLoading").hidden = true; };
+            image.onerror = () => {
+                if (ambientActive && currentAmbientSource === source) {
+                    ambientSourceRetryTimer = setTimeout(() => showAmbientSource(nextAmbientSource()), 8000);
+                }
+            };
+            player.append(image);
+            refresh();
+            ambientImageRefreshTimer = setInterval(refresh, 5 * 60 * 1000);
+        } else {
+            const frame = document.createElement("iframe");
+            const base = source.videoId
+                ? "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(source.videoId)
+                : "https://www.youtube-nocookie.com/embed/live_stream?channel=" + encodeURIComponent(source.channelId);
+            const params = new URLSearchParams({
+                autoplay:"1", mute:"1", playsinline:"1", controls:"0", rel:"0",
+                modestbranding:"1", iv_load_policy:"3", disablekb:"1"
+            });
+            frame.src = base + "?" + params.toString();
+            frame.title = source.title;
+            frame.allow = "autoplay; encrypted-media; picture-in-picture";
+            frame.referrerPolicy = "strict-origin-when-cross-origin";
+            frame.setAttribute("tabindex", "-1");
+            frame.onload = () => { if (ambientActive && currentAmbientSource === source) el("ambientLoading").hidden = true; };
+            player.append(frame);
+        }
+        ambientLoadingTimer = setTimeout(() => { if (ambientActive) el("ambientLoading").hidden = true; }, 12000);
+        clearTimeout(ambientRotateTimer);
+        ambientRotateTimer = setTimeout(() => {
+            if (ambientActive) showAmbientSource(nextAmbientSource());
+        }, AMBIENT_ROTATE_MS);
+    }
+    function enterAmbientMode() {
+        if (ambientActive) return;
+        ambientActive = true;
+        clearTimeout(ambientHideTimer);
+        el("ambientPanel").hidden = false;
+        document.body.classList.remove("ambient-leaving");
+        document.body.classList.add("ambient-mode");
+        updateAmbientTimes();
+        showAmbientSource(nextAmbientSource());
+    }
+    function leaveAmbientMode() {
+        if (!ambientActive) return;
+        ambientActive = false;
+        clearTimeout(ambientRotateTimer); ambientRotateTimer = null;
+        clearInterval(ambientImageRefreshTimer); ambientImageRefreshTimer = null;
+        clearTimeout(ambientLoadingTimer); ambientLoadingTimer = null;
+        clearTimeout(ambientSourceRetryTimer); ambientSourceRetryTimer = null;
+        stopAmbientPlayer();
+        currentAmbientSource = null;
+        document.body.classList.remove("ambient-mode");
+        document.body.classList.add("ambient-leaving");
+        clearTimeout(ambientHideTimer);
+        ambientHideTimer = setTimeout(() => {
+            if (!ambientActive) {
+                el("ambientPanel").hidden = true;
+                document.body.classList.remove("ambient-leaving");
+            }
+        }, 280);
+    }
+    /** 任务优先；只有工作日、已上班、未下班且连续 5 分钟无待执行任务才播放。 */
+    function updateAmbientMode() {
+        const eligible = !!token && online && !document.hidden &&
+            window.matchMedia("(orientation: landscape)").matches &&
+            isAmbientWorkWindow(data?.attendance);
+        if (!eligible || hasOutstandingTasks()) {
+            ambientIdleSince = null;
+            leaveAmbientMode();
+            return;
+        }
+        if (ambientIdleSince === null) ambientIdleSince = Date.now();
+        const idleLongEnough = Date.now() - ambientIdleSince >= AMBIENT_IDLE_MS;
+        const alerting = Date.now() < alertUntil;
+        if (idleLongEnough && !alerting) enterAmbientMode();
+        else leaveAmbientMode();
     }
     /** 绘制任务卡片。@param task 统一任务 @return DOM 元素 @author Kai @date 2026/10/23 15:51 */
     function taskCard(task) {
@@ -279,9 +522,7 @@ body.scene-active #taskQuota { opacity:0; pointer-events:none; }
     function render(snapshot) {
         data = snapshot; localStorage.setItem("desk-hub-last", JSON.stringify(data));
         // 每个会话只展示最近一轮，避免历史轮次占满独立屏幕。
-        const sessions = new Map();
-        for (const task of data.agents) { if (task.title === "Guardian review") continue; const key = task.tool + ":" + task.task_id.split(":")[0]; if (!sessions.has(key)) sessions.set(key, task); }
-        const visible = [...sessions.values()].sort((a, b) => ({waiting_user: 0, running: 1, failed: 2}[a.state] ?? 3) - ({waiting_user: 0, running: 1, failed: 2}[b.state] ?? 3));
+        const visible = latestSessionTasks().sort((a, b) => ({waiting_user: 0, running: 1, failed: 2}[a.state] ?? 3) - ({waiting_user: 0, running: 1, failed: 2}[b.state] ?? 3));
         const completedNotices = data.agents.filter((task) => task.title !== "Guardian review" && needsReview(task));
         const active = visible.filter((task) => !["completed", "interrupted"].includes(task.state));
         const ended = visible.filter((task) => ["completed", "interrupted"].includes(task.state) && !task.viewed && !viewed.has(noticeKey(task)));
@@ -300,6 +541,8 @@ body.scene-active #taskQuota { opacity:0; pointer-events:none; }
     /** 每秒本地重算，离线或过期时停止呈现实时倒计时。@author Kai @date 2026/10/23 15:51 */
     function tick() {
         updateOled();
+        updateAmbientMode();
+        updateAmbientTimes();
         updateTaskQuota();
         text("clock", new Date().toLocaleTimeString("zh-CN", {hour12: false, timeZone: "Asia/Shanghai"}));
         if (!data) return;
@@ -381,8 +624,18 @@ body.scene-active #taskQuota { opacity:0; pointer-events:none; }
     function resumeDashboard() {
         if (token && !document.hidden) connect();
     }
-    document.addEventListener("visibilitychange", resumeDashboard);
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+            ambientIdleSince = null;
+            leaveAmbientMode();
+        } else {
+            resumeDashboard();
+            tick();
+        }
+    });
     window.addEventListener("pageshow", resumeDashboard);
+    window.addEventListener("orientationchange", tick);
+    window.addEventListener("resize", tick);
     window.addEventListener("online", resumeDashboard);
 
     // 独立低亮度场景：28 个粒子、两个星球及持续换位的机器人。
@@ -418,19 +671,16 @@ body.scene-active #taskQuota { opacity:0; pointer-events:none; }
     /** 根据重要事件与工作时间选择屏保或黑屏。@author Kai @date 2026/10/30 10:59 */
     function updateOled() {
         const a = data?.attendance;
-        const enabled = a?.display?.desk_hub_oled === true;
+        const workWindow = isAmbientWorkWindow(a);
+        const enabled = a?.display?.desk_hub_oled === true && !workWindow && !a?.latest_out;
+        // 工作时间由新环境窗口接管；旧 OLED 屏保不再覆盖任务态或空闲视频态。
         // 下班或休息日的快照跨日后继续保持全黑，避免关机断线时午夜重新显示旧屏保。
         // 服务恢复后由新考勤快照重新判断；手机日期变化不能代替当天考勤数据。
         // @author Kai @date 2026/11/06 16:05
         const quiet = a?.workday === false || !!(a?.ok && a.target_time && Date.now() >= Date.parse(a.target_time));
         // 与监控页一致，每个会话只取最新轮次；旧轮次不再阻挡机器人。
-        const latest = new Map();
-        for (const task of (data?.agents || [])) {
-            if (task.title === "Guardian review") continue;
-            const key = task.tool + ":" + task.task_id.split(":")[0];
-            if (!latest.has(key)) latest.set(key, task);
-        }
-        for (const task of latest.values()) {
+        const latest = latestSessionTasks();
+        for (const task of latest) {
             const key = noticeKey(task) + ":" + task.state;
             const important = needsReview(task) || ["waiting_user", "failed"].includes(task.state);
             if (online && important && !alertedEvents.has(key)) {
@@ -440,7 +690,7 @@ body.scene-active #taskQuota { opacity:0; pointer-events:none; }
         }
         if (online) eventsInitialized = true;
         // 正在执行或等待用户的任务持续展示监控；休息/下班黑屏也不能覆盖重要事件。
-        const active = [...latest.values()].some(task => ["queued", "running", "waiting_user"].includes(task.state));
+        const active = latest.some(task => ["queued", "running", "waiting_user"].includes(task.state));
         const important = online && (Date.now() < alertUntil || active);
         switchScene(enabled && !!token && Date.now() >= inspectUntil && !important);
         oled.dataset.quiet = quiet ? "yes" : "no";

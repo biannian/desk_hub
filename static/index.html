@@ -304,7 +304,7 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
         {title:"全天空星流回放",category:"星空观测",location:"美国全天空相机",provider:"Norman Revere",videoId:"zmLWq5Ijg0A",kind:"replay",note:"近期 4K 全天空观测录像，非实时直播"}
     ];
     let ambientIdleSince = null, ambientActive = false, ambientRotateTimer = null;
-    let ambientImageRefreshTimer = null, ambientHideTimer = null, ambientLoadingTimer = null;
+    let ambientImageRefreshTimer = null, ambientHideTimer = null, ambientLoadingTimer = null, ambientSourceRetryTimer = null;
     let currentAmbientIndex = -1, currentAmbientSource = null;
     // 连接和缓存状态只保存在本设备；任务权威数据保存在 Windows SQLite。
     let token = localStorage.getItem("desk-hub-token") || "";
@@ -383,6 +383,7 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
     function stopAmbientPlayer() {
         clearInterval(ambientImageRefreshTimer); ambientImageRefreshTimer = null;
         clearTimeout(ambientLoadingTimer); ambientLoadingTimer = null;
+        clearTimeout(ambientSourceRetryTimer); ambientSourceRetryTimer = null;
         el("ambientPlayer").replaceChildren();
         el("ambientLoading").hidden = false;
     }
@@ -400,8 +401,12 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
             image.alt = source.title;
             image.decoding = "async";
             const refresh = () => { image.src = source.url + (source.url.includes("?") ? "&" : "?") + "desk_hub=" + Date.now(); };
-            image.onload = () => { el("ambientLoading").hidden = true; };
-            image.onerror = () => { if (ambientActive) setTimeout(() => showAmbientSource(nextAmbientSource()), 8000); };
+            image.onload = () => { if (ambientActive && currentAmbientSource === source) el("ambientLoading").hidden = true; };
+            image.onerror = () => {
+                if (ambientActive && currentAmbientSource === source) {
+                    ambientSourceRetryTimer = setTimeout(() => showAmbientSource(nextAmbientSource()), 8000);
+                }
+            };
             player.append(image);
             refresh();
             ambientImageRefreshTimer = setInterval(refresh, 5 * 60 * 1000);
@@ -419,7 +424,7 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
             frame.allow = "autoplay; encrypted-media; picture-in-picture";
             frame.referrerPolicy = "strict-origin-when-cross-origin";
             frame.setAttribute("tabindex", "-1");
-            frame.onload = () => { el("ambientLoading").hidden = true; };
+            frame.onload = () => { if (ambientActive && currentAmbientSource === source) el("ambientLoading").hidden = true; };
             player.append(frame);
         }
         ambientLoadingTimer = setTimeout(() => { if (ambientActive) el("ambientLoading").hidden = true; }, 12000);
@@ -444,6 +449,7 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
         clearTimeout(ambientRotateTimer); ambientRotateTimer = null;
         clearInterval(ambientImageRefreshTimer); ambientImageRefreshTimer = null;
         clearTimeout(ambientLoadingTimer); ambientLoadingTimer = null;
+        clearTimeout(ambientSourceRetryTimer); ambientSourceRetryTimer = null;
         stopAmbientPlayer();
         currentAmbientSource = null;
         document.body.classList.remove("ambient-mode");
@@ -660,7 +666,7 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
     function updateOled() {
         const a = data?.attendance;
         const workWindow = isAmbientWorkWindow(a);
-        const enabled = a?.display?.desk_hub_oled === true && !workWindow;
+        const enabled = a?.display?.desk_hub_oled === true && !workWindow && !a?.latest_out;
         // 工作时间由新环境窗口接管；旧 OLED 屏保不再覆盖任务态或空闲视频态。
         // 下班或休息日的快照跨日后继续保持全黑，避免关机断线时午夜重新显示旧屏保。
         // 服务恢复后由新考勤快照重新判断；手机日期变化不能代替当天考勤数据。
@@ -668,7 +674,7 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
         const quiet = a?.workday === false || !!(a?.ok && a.target_time && Date.now() >= Date.parse(a.target_time));
         // 与监控页一致，每个会话只取最新轮次；旧轮次不再阻挡机器人。
         const latest = latestSessionTasks();
-        for (const task of latest.values()) {
+        for (const task of latest) {
             const key = noticeKey(task) + ":" + task.state;
             const important = needsReview(task) || ["waiting_user", "failed"].includes(task.state);
             if (online && important && !alertedEvents.has(key)) {

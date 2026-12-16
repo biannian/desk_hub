@@ -35,6 +35,10 @@ def test_ambient_sources_cover_sky_space_ocean_and_places():
         "eQ_foBERmzA",       # Monterey jelly cam
         "w3LjpFhySTg",       # Monterey kelp forest
         "TuVOKRP7IBA",       # Redondo Beach pier
+        "5B4LmH4JbnY",       # Shibuya crossing
+        "_o2Ejpmets8",       # Haneda airport
+        "ZxCeWQ3Lcig",       # Times Square
+        "z_Dn0wGfGSU",       # Waikiki Beach
     ):
         assert source_id in html
     assert "UCwtwNjuQsTiCK8EUJtJd8YQ" in html  # Oceanside Harbor live channel

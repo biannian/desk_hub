@@ -299,7 +299,7 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
         {title:"太阳实时观测",category:"太空与地球",location:"太阳观测台",provider:"SolarObservatory",videoId:"i7zv14fnZzc",note:"太阳表面与活动"},
         {title:"水母馆",category:"海洋与生物",location:"Monterey Bay Aquarium · 美国",provider:"Monterey Bay Aquarium",videoId:"eQ_foBERmzA",note:"当地时间每日 07:00–19:00 直播"},
         {title:"海藻森林",category:"海洋与生物",location:"Monterey Bay Aquarium · 美国",provider:"Monterey Bay Aquarium",videoId:"w3LjpFhySTg",note:"当地时间每日 07:00–19:00 直播"},
-        {title:"红ondo海滩与码头",category:"世界实时窗口",location:"Redondo Beach · 加州",provider:"City of Redondo Beach",videoId:"TuVOKRP7IBA",note:"城市官方海岸摄像头"},
+        {title:"Redondo 海滩与码头",category:"世界实时窗口",location:"Redondo Beach · 加州",provider:"City of Redondo Beach",videoId:"TuVOKRP7IBA",note:"城市官方海岸摄像头"},
         {title:"Oceanside 海港",category:"世界实时窗口",location:"Oceanside Harbor · 加州",provider:"America's Boating Club Oceanside",channelId:"UCwtwNjuQsTiCK8EUJtJd8YQ",note:"海港视角按当地时段切换"},
         {title:"全天空星流回放",category:"星空观测",location:"美国全天空相机",provider:"Norman Revere",videoId:"zmLWq5Ijg0A",kind:"replay",note:"近期 4K 全天空观测录像，非实时直播"}
     ];
@@ -439,7 +439,7 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
         showAmbientSource(nextAmbientSource());
     }
     function leaveAmbientMode() {
-        if (!ambientActive && el("ambientPanel").hidden) return;
+        if (!ambientActive) return;
         ambientActive = false;
         clearTimeout(ambientRotateTimer); ambientRotateTimer = null;
         clearInterval(ambientImageRefreshTimer); ambientImageRefreshTimer = null;

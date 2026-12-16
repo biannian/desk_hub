@@ -1,3 +1,9 @@
+# Copyright (c) iGroup.
+# All rights reserved.
+# @author Kai @date 2026/11/24 17:00 @description DeskHub 服务及账户额度查询依赖。
 fastapi>=0.115,<1
 uvicorn[standard]>=0.34,<1
 httpx>=0.28,<1
+# Windows 上读取 Cursor 当前用户的 Electron 加密会话。
+# @author Kai @date 2026/11/24 16:59
+cryptography>=42; sys_platform == "win32"

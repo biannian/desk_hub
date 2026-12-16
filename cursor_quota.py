@@ -12,6 +12,7 @@ import base64
 import json
 import os
 import sqlite3
+import sys
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -24,6 +25,8 @@ REFRESH_URL = "https://api2.cursor.sh/oauth/token"
 # 不透明令牌没有 JWT sub 时，用户标识写在这份缓存里
 PROFILE_KEY = "cursorAuth/cachedScopedProfile"
 REFRESH_KEY = "cursorAuth/refreshToken"
+# Cursor 桌面端用此标记区分 Electron 加密凭据与旧版明文凭据。
+SAFE_STORAGE_PREFIX = "cursor-safe-storage:"
 
 
 def state_database():
@@ -46,19 +49,82 @@ def read_access_token(path=None):
     @param path 可选状态库路径
     @return 访问令牌；未登录时返回空字符串
     @author Kai
-    @date 2026/11/20 09:25
+    @date 2026/11/24 16:59
     """
-    path = path or state_database()
-    if not path:
-        return ""
+    return _read_state_value("cursorAuth/accessToken", path)
+
+
+def _windows_storage_key(encrypted_key):
+    """使用当前 Windows 用户的 DPAPI 打开 Cursor 的存储密钥。
+
+    @param encrypted_key Local State 中带 DPAPI 标记的密钥
+    @return Electron 加密密钥
+    @author Kai
+    @date 2026/11/24 16:59
+    """
+    import ctypes
+    from ctypes import wintypes
+
+    class DataBlob(ctypes.Structure):
+        """描述 DPAPI 输入和输出的字节缓冲区。
+
+        @author Kai
+        @date 2026/11/24 16:59
+        @description 结构布局与 Windows DATA_BLOB 对齐。
+        """
+
+        # 字节长度和缓冲区地址。
+        _fields_ = [("size", wintypes.DWORD), ("data", ctypes.c_void_p)]
+
+    if not encrypted_key.startswith(b"DPAPI"):
+        raise ValueError("cursor_storage_key_format")
+    protected = ctypes.create_string_buffer(encrypted_key[5:])
+    source = DataBlob(len(encrypted_key) - 5, ctypes.addressof(protected))
+    result = DataBlob()
+    # 禁止后台服务弹出系统对话框，并释放 DPAPI 分配的内存。
+    if not ctypes.windll.crypt32.CryptUnprotectData(
+        ctypes.byref(source), None, None, None, None, 1, ctypes.byref(result),
+    ):
+        raise OSError("cursor_storage_key_unavailable")
     try:
-        with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=1) as db:
-            row = db.execute("SELECT value FROM ItemTable WHERE key=?", ("cursorAuth/accessToken",)).fetchone()
-    except (OSError, sqlite3.Error):
-        return ""
-    if not row or not isinstance(row[0], str):
-        return ""
-    return row[0].strip().strip('"')
+        return ctypes.string_at(result.data, result.size)
+    finally:
+        ctypes.windll.kernel32.LocalFree(ctypes.c_void_p(result.data))
+
+
+def _session_access_token(token, path):
+    """将 Cursor 访问凭据转换成可用于额度查询的会话令牌。
+
+    @param token 从 Cursor 状态库读取的访问凭据
+    @param path Cursor 状态库路径
+    @return 访问令牌，仅在当前刷新过程中使用
+    @author Kai
+    @date 2026/11/24 16:59
+    """
+    if not token.startswith(SAFE_STORAGE_PREFIX):
+        return token
+    if sys.platform != "win32" or path is None:
+        raise RuntimeError("cursor_storage_unavailable")
+
+    try:
+        from cryptography.exceptions import InvalidTag
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    except ImportError:
+        raise RuntimeError("cursor_storage_unavailable") from None
+
+    # Electron v10 的布局为版本标记、12 字节随机数、密文和认证标签。
+    encoded = token.removeprefix(SAFE_STORAGE_PREFIX).split(":", 1)[-1]
+    encrypted = base64.b64decode(encoded, validate=True)
+    if not encrypted.startswith(b"v10") or len(encrypted) <= 31:
+        raise RuntimeError("cursor_storage_unavailable")
+    local_state = json.loads((path.parents[2] / "Local State").read_text(encoding="utf-8"))
+    settings = local_state.get("os_crypt") if isinstance(local_state, dict) else None
+    encoded_key = settings.get("encrypted_key", "") if isinstance(settings, dict) else ""
+    key = _windows_storage_key(base64.b64decode(encoded_key, validate=True))
+    try:
+        return AESGCM(key).decrypt(encrypted[3:15], encrypted[15:], None).decode("utf-8")
+    except InvalidTag:
+        raise RuntimeError("cursor_storage_unavailable") from None
 
 
 def _jwt_sub(token):
@@ -431,24 +497,27 @@ class CursorQuota:
         """刷新真实余量；失败保留历史读数。
 
         @author Kai
-        @date 2026/11/20 09:25
+        @date 2026/11/24 16:59
         """
         try:
-            token = read_access_token()
-            if not token:
+            path = state_database()
+            saved_token = read_access_token(path)
+            if not saved_token:
                 self.status = "signed_out"
                 return
-            user_id = read_profile_user_id()
+            token = _session_access_token(saved_token, path)
+            # JWT 自带用户标识，优先使用它，防止退出重登后资料缓存仍指向上个账号。
+            user_id = _jwt_sub(token) or read_profile_user_id(path)
             try:
                 summary, period = fetch_usage(token, user_id)
             except RuntimeError as exc:
-                if str(exc) != "signed_out":
+                if str(exc) != "signed_out" or saved_token.startswith(SAFE_STORAGE_PREFIX):
                     raise
                 # 旧的不透明令牌会被网页接口拒绝，先换票再查一次
-                token = refresh_session(_read_state_value(REFRESH_KEY))
+                token = refresh_session(_read_state_value(REFRESH_KEY, path))
                 if not token:
                     raise RuntimeError("signed_out") from None
-                summary, period = fetch_usage(token, user_id)
+                summary, period = fetch_usage(token, _jwt_sub(token) or user_id)
             windows = normalize_cursor_usage(summary, period)
             if not windows:
                 raise RuntimeError("quota_missing")

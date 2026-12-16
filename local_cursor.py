@@ -3,9 +3,10 @@
 """本机 Cursor 会话生命周期只读观察。
 
 @author Kai
-@date 2026/11/20 09:25
+@date 2026/12/16 15:45
 @description 只提取轮次开始和结束，不保存助手回复或工具输入。
-新会话写在状态库，旧会话仍可能留在 agent-transcripts。
+当前会话写在 .grok/agent-host-daemon/projects，旧会话仍可能留在
+.cursor/projects 或状态库。
 """
 
 import json
@@ -17,6 +18,26 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from .core import TZ
+
+
+# 助手已经写出收尾句后，文件再静默这么久才视为本轮结束。
+# 工具还在调用时不使用这段静默，避免把长命令误记成完成。
+QUIET_SECONDS = 20
+
+
+def cursor_log_roots():
+    """本机 Cursor 会话日志的候选根目录。
+
+    @return 旧目录在前，当前代理目录在后
+    @author Kai
+    @date 2026/12/16 15:45
+    """
+    home = Path.home()
+    # 12 月 3 日之后的新会话不再写入 .cursor/projects。
+    return [
+        home / ".cursor" / "projects",
+        home / ".grok" / "agent-host-daemon" / "projects",
+    ]
 
 
 def cursor_state_database():
@@ -68,20 +89,22 @@ class LocalCursor:
     """增量读取当天仍在更新的 Cursor 会话日志。
 
     @author Kai
-    @date 2026/11/20 09:25
-    @description 日志不是稳定公共协议；没有 turn_ended 时不推断成功或失败。
+    @date 2026/12/16 15:45
+    @description 日志不是稳定公共协议。显式 turn_ended 优先；
+    没有结束记录时，只在收尾句静默后记完成，失败和中断仍不猜测。
     """
 
     def __init__(self, root=None, state_db=None):
         """初始化观察游标。
 
-        @param root 可选的 .cursor/projects 目录
+        @param root 可选的单一会话根目录，测试用来隔离真实日志
         @param state_db 可选的已读状态库
         @author Kai
-        @date 2026/11/20 10:12
+        @date 2026/12/16 15:45
         """
-        # 会话日志根目录，只读，不修改 Cursor 自己的记录。
-        self.root = root or Path.home() / ".cursor" / "projects"
+        # 显式根目录只看这一处；默认同时看旧目录和当前代理目录。
+        self.roots = [Path(root)] if root else cursor_log_roots()
+        self.root = self.roots[0]
         # 已读状态来自 Cursor 会话表，测试可替换为临时库。
         self.state_db = state_db
         # 文件偏移和轮次只留在内存，重启后靠事件编号去重。
@@ -111,7 +134,7 @@ class LocalCursor:
             except (OSError, ValueError, TypeError, KeyError):
                 # 单个会话暂不可读时保留其他会话，不伪造结果。
                 continue
-        # 新版 Cursor 不再写 jsonl，进行中的任务在状态库里。
+        # 更早一批会话只留在状态库，新代理目录没有对应日志时仍从这里补。
         self._poll_composers(store)
         self.sync_read_state(store)
 
@@ -202,9 +225,8 @@ class LocalCursor:
         @author Kai
         @date 2026/11/20 13:34
         """
-        if not self.root.exists():
-            return False
-        return any(self.root.glob(f"*/agent-transcripts/{composer_id}/{composer_id}.jsonl"))
+        pattern = f"*/agent-transcripts/{composer_id}/{composer_id}.jsonl"
+        return any(root.exists() and any(root.glob(pattern)) for root in self.roots)
 
     def _header_project(self, header):
         """从会话头取出项目目录名。
@@ -330,18 +352,19 @@ class LocalCursor:
         @date 2026/11/20 09:25
         """
         discovered = set()
-        if not self.root.exists():
-            return discovered
         midnight = datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-        for candidate in self.root.rglob("*.jsonl"):
-            # 子代理是主会话内部步骤，不单独占一条任务。
-            if "subagents" in candidate.parts or candidate.stem != candidate.parent.name:
+        for root in self.roots:
+            if not root.exists():
                 continue
-            try:
-                if candidate.stat().st_mtime >= midnight:
-                    discovered.add(candidate)
-            except OSError:
-                continue
+            for candidate in root.rglob("*.jsonl"):
+                # 子代理是主会话内部步骤，不单独占一条任务。
+                if "subagents" in candidate.parts or candidate.stem != candidate.parent.name:
+                    continue
+                try:
+                    if candidate.stat().st_mtime >= midnight:
+                        discovered.add(candidate)
+                except OSError:
+                    continue
         return discovered
 
     def _read(self, path, store):
@@ -352,9 +375,9 @@ class LocalCursor:
         @author Kai
         @date 2026/11/20 09:25
         """
-        offset, thread, index, opened = self.positions.get(str(path), (0, None, 0, False))
+        offset, thread, index, opened, closing, generation = self.positions.get(str(path), (0, None, 0, False, False, 0))
         if path.stat().st_size < offset:
-            offset, thread, index, opened = 0, None, 0, False
+            offset, thread, index, opened, closing, generation = 0, None, 0, False, False, 0
         thread = thread or path.stem
         title = "Cursor · " + self._project_name(path)
         events = []
@@ -375,10 +398,24 @@ class LocalCursor:
                     continue
                 user_text = self._user_excerpt(record)
                 if user_text is not None:
+                    # 用户发出下一句时，上一轮已经结束，不必再等静默。
+                    if opened and index:
+                        events.append(self._event(thread, index, "completed", title, excerpt, generation))
                     index += 1
                     opened = True
+                    closing = False
+                    generation = 0
                     excerpt = user_text or excerpt
                     events.append(self._event(thread, index, "running", title, excerpt))
+                    continue
+                closed = self._assistant_closing(record)
+                if closed is not None:
+                    # 静默收尾之后又写出新回复，说明这一轮还没结束，重新标回进行中。
+                    if not opened and generation:
+                        opened = True
+                        events.append(self._event(thread, index, "running", title, excerpt, generation))
+                    if opened:
+                        closing = closed
                     continue
                 if record.get("type") != "turn_ended" or not opened:
                     continue
@@ -386,8 +423,17 @@ class LocalCursor:
                 if not state:
                     continue
                 opened = False
+                closing = False
+                generation = 0
                 events.append(self._event(thread, index, state, title, excerpt))
-            self.positions[str(path)] = (stream.tell(), thread, index, opened)
+            offset = stream.tell()
+        if opened and closing and index and self._quiet_enough(path):
+            # 新日志没有 turn_ended；收尾句落盘后不再追加，才把这一轮记成完成。
+            events.append(self._event(thread, index, "completed", title, excerpt, generation))
+            opened = False
+            closing = False
+            generation += 1
+        self.positions[str(path)] = (offset, thread, index, opened, closing, generation)
         self._stamp(events)
         for event in events:
             store.ingest(event)
@@ -490,6 +536,46 @@ class LocalCursor:
         except (OSError, ValueError, TypeError):
             return
 
+    def _assistant_closing(self, record):
+        """判断助手这条记录是不是不含工具调用的收尾。
+
+        @param record 一行日志
+        @return 收尾为真，仍在调用工具为假，不是助手记录时返回空
+        @author Kai
+        @date 2026/12/16 15:45
+        """
+        if record.get("role") != "assistant":
+            return None
+        message = record.get("message") if isinstance(record.get("message"), dict) else {}
+        content = message.get("content")
+        if not isinstance(content, list):
+            return False
+        # 只看记录类型，不把回复正文带出日志文件。
+        has_text = False
+        has_tool = False
+        for item in content:
+            if not isinstance(item, dict):
+                continue
+            if item.get("type") == "tool_use":
+                has_tool = True
+            elif item.get("type") == "text" and str(item.get("text") or "").strip():
+                has_text = True
+        return has_text and not has_tool
+
+    def _quiet_enough(self, path):
+        """文件已经停止追加，才允许把收尾句当成完成。
+
+        @param path 会话日志
+        @return 静默达到阈值时为真
+        @author Kai
+        @date 2026/12/16 15:45
+        """
+        try:
+            age = time.time() - path.stat().st_mtime
+        except OSError:
+            return False
+        return age >= QUIET_SECONDS
+
     def _terminal_state(self, record):
         """把明确的结束状态映射到看板状态。
 
@@ -508,7 +594,7 @@ class LocalCursor:
             return "interrupted"
         return "failed"
 
-    def _event(self, thread, turn, state, title, excerpt):
+    def _event(self, thread, turn, state, title, excerpt, generation=0):
         """组装一条不含回复正文的生命周期事件。
 
         @param thread 会话标识
@@ -516,13 +602,18 @@ class LocalCursor:
         @param state 看板状态
         @param title 项目标题
         @param excerpt 用户请求短摘要
+        @param generation 同一轮被重新打开后的序号，避免和上一次完成事件撞号
         @return 统一事件
         @author Kai
-        @date 2026/11/20 09:25
+        @date 2026/12/16 15:45
         """
         summary = {"running": "正在处理任务", "completed": "本轮执行已结束", "failed": "本轮执行失败", "interrupted": "本轮执行已中断"}[state]
+        event_id = f"cursor:{thread}:{turn}:{state}"
+        # 第一次进入监听仍用原编号；静默收尾后又继续写，才加上序号。
+        if generation:
+            event_id = f"{event_id}:{generation}"
         event = {
-            "event_id": f"cursor:{thread}:{turn}:{state}",
+            "event_id": event_id,
             "task_id": f"{thread}:{turn}",
             "tool": "Cursor",
             "title": title[:160],

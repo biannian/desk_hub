@@ -2,11 +2,15 @@
 # All rights reserved.
 """Desk Hub 核心验收。@author Kai @date 2026/10/23 15:51 @description 验证真实状态、去重、重启和授权边界。"""
 
+import base64
 import json
 import os
 import sqlite3
 import tempfile
+import time
 from datetime import datetime, timedelta
+
+import pytest
 
 # 测试使用独立临时数据，不污染用户实际任务。
 os.environ["DESK_HUB_DATA"] = tempfile.mkdtemp()
@@ -17,10 +21,53 @@ from fastapi.testclient import TestClient
 from desk_hub.core import Store, TZ, attendance
 from desk_hub.server import app
 from desk_hub.adapter import convert
+from desk_hub import cursor_quota
 from desk_hub.cursor_quota import normalize_cursor_usage, session_cookie
 from desk_hub.server import enabled_providers, visible_tasks
 from desk_hub.local_codex import LocalCodex
-from desk_hub.local_cursor import LocalCursor, read_cursor_read_state
+from desk_hub.local_cursor import LocalCursor, cursor_log_roots, read_cursor_read_state
+
+
+def test_cursor_refresh_uses_decrypted_access_token(tmp_path, monkeypatch):
+    """验证 Cursor 加密会话可刷新额度，且缓存不包含访问凭据。
+
+    @param tmp_path 隔离的 Cursor 状态库和看板缓存目录
+    @param monkeypatch 替换 Windows 密钥读取和网络查询
+    @author Kai
+    @date 2026/11/24 17:00
+    """
+    crypto = pytest.importorskip("cryptography.hazmat.primitives.ciphers.aead")
+    key = crypto.AESGCM.generate_key(bit_length=256)
+    nonce = os.urandom(12)
+    token = "synthetic-cursor-access"
+    ciphertext = crypto.AESGCM(key).encrypt(nonce, token.encode(), None)
+    stored = cursor_quota.SAFE_STORAGE_PREFIX + "v1:" + base64.b64encode(b"v10" + nonce + ciphertext).decode()
+    database = tmp_path / "User" / "globalStorage" / "state.vscdb"
+    database.parent.mkdir(parents=True)
+    with sqlite3.connect(database) as db:
+        db.execute("CREATE TABLE ItemTable (key TEXT PRIMARY KEY, value TEXT)")
+        db.execute("INSERT INTO ItemTable VALUES (?, ?)", ("cursorAuth/accessToken", stored))
+    (tmp_path / "Local State").write_text(
+        json.dumps({"os_crypt": {"encrypted_key": base64.b64encode(b"DPAPI-test").decode()}}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cursor_quota.sys, "platform", "win32")
+    monkeypatch.setattr(cursor_quota, "state_database", lambda: database)
+    monkeypatch.setattr(cursor_quota, "_windows_storage_key", lambda encrypted_key: key)
+    # 只有解密后的访问令牌才能匹配模拟额度接口。
+    monkeypatch.setattr(
+        cursor_quota,
+        "fetch_usage",
+        lambda access_token, user_id: ({"isUnlimited": True}, None) if access_token == token else ({}, None),
+    )
+    cache = tmp_path / "cursor-quota.json"
+    quota = cursor_quota.CursorQuota(cache)
+    quota.refresh()
+
+    assert quota.status == "ok"
+    assert quota.snapshot["limits"][0]["remaining_percent"] == 100
+    assert token not in cache.read_text(encoding="utf-8")
+    assert stored not in cache.read_text(encoding="utf-8")
 
 
 def test_local_codex_incremental(tmp_path):
@@ -160,6 +207,122 @@ def test_local_cursor_turn_and_abort(tmp_path):
     observer.poll(store)
     assert store.snapshot()["agents"][0]["state"] == "interrupted"
     assert "SECRET-ASSISTANT" not in json.dumps(store.snapshot(), ensure_ascii=False)
+
+
+def _cursor_transcript(root, thread, rows):
+    """写一份当前代理使用的会话日志。@param root 会话根 @param thread 会话标识 @param rows 日志行 @return 日志路径 @author Kai @date 2026/12/16 15:45"""
+    folder = root / "demo-project" / "agent-transcripts" / thread
+    folder.mkdir(parents=True)
+    path = folder / f"{thread}.jsonl"
+    path.write_text("\n".join(json.dumps(row, ensure_ascii=False) for row in rows) + "\n", encoding="utf-8")
+    return path
+
+
+def _cursor_user(text):
+    """组装一条用户请求。@param text 请求正文 @return 日志记录 @author Kai @date 2026/12/16 15:45"""
+    return {"role": "user", "message": {"content": [{"type": "text", "text": f"<user_query>\n{text}\n</user_query>"}]}}
+
+
+def _cursor_assistant(text=None, tool=False):
+    """组装一条助手记录，正文只用于确认监听不会把它存进看板。@param text 回复 @param tool 是否仍在调用工具 @return 日志记录 @author Kai @date 2026/12/16 15:45"""
+    content = []
+    if text:
+        content.append({"type": "text", "text": text})
+    if tool:
+        content.append({"type": "tool_use", "name": "Shell", "input": {}})
+    return {"role": "assistant", "message": {"content": content}}
+
+
+def test_cursor_quiet_closing_finishes_turn(tmp_path):
+    """新日志没有 turn_ended 时，收尾句静默后记完成，工具调用中保持进行中。
+
+    @param tmp_path 临时目录
+    @author Kai
+    @date 2026/12/16 15:45
+    """
+    root = tmp_path / "projects"
+    running = _cursor_transcript(root, "live", [_cursor_user("先看代码"), _cursor_assistant("SECRET-LIVE", tool=True)])
+    finished = _cursor_transcript(root, "done", [_cursor_user("把新目录接上"), _cursor_assistant("SECRET-DONE")])
+    fresh = _cursor_transcript(root, "fresh", [_cursor_user("还在写"), _cursor_assistant("SECRET-FRESH")])
+    old = time.time() - 30
+    os.utime(running, (old, old))
+    os.utime(finished, (old, old))
+    store = Store(tmp_path / "cursor.db")
+    observer = LocalCursor(root, state_db=tmp_path / "absent.vscdb")
+    observer.poll(store)
+    tasks = {task["request_excerpt"]: task["state"] for task in store.snapshot()["agents"]}
+    assert tasks == {"先看代码": "running", "把新目录接上": "completed", "还在写": "running"}
+    dumped = json.dumps(store.snapshot(), ensure_ascii=False)
+    assert "SECRET-LIVE" not in dumped and "SECRET-DONE" not in dumped and "SECRET-FRESH" not in dumped
+    # 文件静默后再读一轮，刚才还在收尾的任务转为完成。
+    os.utime(fresh, (old, old))
+    observer.poll(store)
+    tasks = {task["request_excerpt"]: task["state"] for task in store.snapshot()["agents"]}
+    assert tasks["还在写"] == "completed"
+
+
+def test_cursor_next_query_closes_previous_turn(tmp_path):
+    """同一会话的下一句请求会结束上一轮，即使文件仍在写入。
+
+    @param tmp_path 临时目录
+    @author Kai
+    @date 2026/12/16 15:45
+    """
+    root = tmp_path / "projects"
+    _cursor_transcript(root, "conversation", [
+        _cursor_user("第一句"),
+        _cursor_assistant("中间回复"),
+        _cursor_user("第二句"),
+    ])
+    store = Store(tmp_path / "turns.db")
+    LocalCursor(root, state_db=tmp_path / "absent.vscdb").poll(store)
+    tasks = {task["request_excerpt"]: task["state"] for task in store.snapshot()["agents"]}
+    assert tasks == {"第一句": "completed", "第二句": "running"}
+    assert "中间回复" not in json.dumps(store.snapshot(), ensure_ascii=False)
+
+
+def test_cursor_resumes_after_quiet_close(tmp_path):
+    """静默收尾后如果又写出工具调用，任务回到进行中。
+
+    @param tmp_path 临时目录
+    @author Kai
+    @date 2026/12/16 15:45
+    """
+    root = tmp_path / "projects"
+    path = _cursor_transcript(root, "conversation", [_cursor_user("继续做"), _cursor_assistant("SECRET-FIRST")])
+    old = time.time() - 30
+    os.utime(path, (old, old))
+    store = Store(tmp_path / "resume.db")
+    observer = LocalCursor(root, state_db=tmp_path / "absent.vscdb")
+    observer.poll(store)
+    assert store.snapshot()["agents"][0]["state"] == "completed"
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(_cursor_assistant(tool=True), ensure_ascii=False) + "\n")
+    observer.poll(store)
+    assert store.snapshot()["agents"][0]["state"] == "running"
+    assert store.snapshot()["agents"][0]["request_excerpt"] == "继续做"
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(_cursor_assistant("SECRET-SECOND"), ensure_ascii=False) + "\n")
+    os.utime(path, (old, old))
+    observer.poll(store)
+    assert store.snapshot()["agents"][0]["state"] == "completed"
+    assert "SECRET-FIRST" not in json.dumps(store.snapshot(), ensure_ascii=False)
+    assert "SECRET-SECOND" not in json.dumps(store.snapshot(), ensure_ascii=False)
+
+
+def test_cursor_log_roots_cover_agent_host(tmp_path, monkeypatch):
+    """默认同时监听旧目录和当前代理目录。@param tmp_path 临时目录 @param monkeypatch 替换本机根目录 @author Kai @date 2026/12/16 15:45"""
+    names = {path.as_posix().lower() for path in cursor_log_roots()}
+    assert any(path.endswith("/.cursor/projects") for path in names)
+    assert any(path.endswith("/.grok/agent-host-daemon/projects") for path in names)
+    legacy = tmp_path / "legacy"
+    current = tmp_path / "agent-host"
+    _cursor_transcript(legacy, "old-chat", [_cursor_user("旧目录")])
+    _cursor_transcript(current, "new-chat", [_cursor_user("新目录")])
+    monkeypatch.setattr("desk_hub.local_cursor.cursor_log_roots", lambda: [legacy, current])
+    store = Store(tmp_path / "roots.db")
+    LocalCursor(state_db=tmp_path / "absent.vscdb").poll(store)
+    assert {task["request_excerpt"] for task in store.snapshot()["agents"]} == {"旧目录", "新目录"}
 
 
 def test_cursor_state_database_turns(tmp_path):

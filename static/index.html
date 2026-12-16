@@ -290,17 +290,17 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
     const AMBIENT_SOURCES = [
         {title:"阿塔卡马高原星空",category:"星空监测",location:"ALMA · 智利阿塔卡马",provider:"Asahi Shimbun / ALMA",videoId:"BVKRAzTSnB0",note:"全天候星空直播"},
         {title:"木曾观测所流星监测",category:"星空监测",location:"东京大学木曾观测所 · 日本",provider:"Asahi Shimbun / Kiso Observatory",videoId:"_HZDjlfTuvQ",note:"全天候流星监测"},
-        {title:"全天空望远镜",category:"星空观测",location:"密苏里州 · 美国",provider:"SkiesLIVE",channelId:"UC58Uy2T1LpBHWas43CuOSDQ",note:"晴朗夜晚开播，其他时段可能离线"},
+        {title:"全天空望远镜",category:"星空观测",location:"密苏里州 · 美国",provider:"SkiesLIVE",channelId:"UC58Uy2T1LpBHWas43CuOSDQ",kind:"conditional",note:"晴朗夜晚开播，其他时段可能离线"},
         {title:"全天空相机图像",category:"星空观测",location:"SkiesLIVE Observatory · 美国",provider:"SkiesLIVE",type:"image",url:"https://www.skieslive.com/allsky/allsky.jpg",note:"观测站图像更新，夜间更有看点"},
         {title:"国际空间站地球视角",category:"太空与地球",location:"近地轨道",provider:"NASA",videoId:"zY-ep8L9KGQ",note:"官方 ISS 直播；信号切换时可能出现蓝屏或黑屏"},
         {title:"甚大天线阵列",category:"太空与地球",location:"新墨西哥州 · 美国",provider:"VLA Today",videoId:"cIqrAg-p3Q0",note:"全天候射电望远镜阵列"},
         {title:"深空无线电天线",category:"太空与地球",location:"波鸿天文台 · 德国",provider:"AMSAT-DL",videoId:"NKTeaeXVSS8",note:"深空无线电观测"},
         {title:"欧洲与非洲云图",category:"太空与地球",location:"地球同步卫星视角",provider:"EUMETSAT",videoId:"nigtvuOspmM",note:"卫星视角观察云层变化"},
         {title:"太阳实时观测",category:"太空与地球",location:"太阳观测台",provider:"SolarObservatory",videoId:"i7zv14fnZzc",note:"太阳表面与活动"},
-        {title:"水母馆",category:"海洋与生物",location:"Monterey Bay Aquarium · 美国",provider:"Monterey Bay Aquarium",videoId:"eQ_foBERmzA",note:"当地时间每日 07:00–19:00 直播"},
-        {title:"海藻森林",category:"海洋与生物",location:"Monterey Bay Aquarium · 美国",provider:"Monterey Bay Aquarium",videoId:"w3LjpFhySTg",note:"当地时间每日 07:00–19:00 直播"},
+        {title:"水母馆",category:"海洋与生物",location:"Monterey Bay Aquarium · 美国",provider:"Monterey Bay Aquarium",videoId:"eQ_foBERmzA",kind:"scheduled",note:"当地时间每日 07:00–19:00 直播，其他时段可能播放预录画面"},
+        {title:"海藻森林",category:"海洋与生物",location:"Monterey Bay Aquarium · 美国",provider:"Monterey Bay Aquarium",videoId:"w3LjpFhySTg",kind:"scheduled",note:"当地时间每日 07:00–19:00 直播，其他时段可能播放预录画面"},
         {title:"Redondo 海滩与码头",category:"世界实时窗口",location:"Redondo Beach · 加州",provider:"City of Redondo Beach",videoId:"TuVOKRP7IBA",note:"城市官方海岸摄像头"},
-        {title:"Oceanside 海港",category:"世界实时窗口",location:"Oceanside Harbor · 加州",provider:"America's Boating Club Oceanside",channelId:"UCwtwNjuQsTiCK8EUJtJd8YQ",note:"海港视角按当地时段切换"},
+        {title:"Oceanside 海港",category:"世界实时窗口",location:"Oceanside Harbor · 加州",provider:"America's Boating Club Oceanside",channelId:"UCwtwNjuQsTiCK8EUJtJd8YQ",kind:"scheduled",note:"海港摄像头按当地时段切换视角，偶尔维护离线"},
         {title:"全天空星流回放",category:"星空观测",location:"美国全天空相机",provider:"Norman Revere",videoId:"zmLWq5Ijg0A",kind:"replay",note:"近期 4K 全天空观测录像，非实时直播"}
     ];
     let ambientIdleSince = null, ambientActive = false, ambientRotateTimer = null;
@@ -394,7 +394,9 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
         text("ambientTitle", source.title);
         text("ambientCategory", source.category);
         text("ambientLocation", source.location);
-        text("ambientSource", (source.kind === "replay" ? "精选回放" : source.type === "image" ? "实时图像" : "直播画面") + " · " + source.provider);
+        const mediaLabel = source.kind === "replay" ? "精选回放" : source.type === "image" ? "实时图像" : source.kind === "scheduled" ? "定时直播 / 回放" : source.kind === "conditional" ? "条件直播" : "直播画面";
+        text("ambientSource", mediaLabel + " · " + source.provider);
+        el("ambientSource").title = source.note || source.provider;
         const player = el("ambientPlayer");
         if (source.type === "image") {
             const image = document.createElement("img");

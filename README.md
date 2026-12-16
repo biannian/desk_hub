@@ -77,7 +77,7 @@ Windows 正式入口现为 AttendanceHelper.exe，Qt 助手在同一进程的后
 
 ### 画面来源
 
-精选源包括 ALMA / 木曾观测所星空与流星监测、NASA 国际空间站、VLA 射电望远镜、深空无线电天线、EUMETSAT 卫星云图、太阳观测、SkiesLIVE 全天空相机、Monterey Bay Aquarium 水母 / 海藻森林、Redondo Beach 码头和 Oceanside 海港。另有标注为回放的全天空观测录像。
+精选源包括 ALMA / 木曾观测所星空与流星监测、NASA 国际空间站、VLA 射电望远镜、深空无线电天线、EUMETSAT 卫星云图、太阳观测、SkiesLIVE 全天空相机、Monterey Bay Aquarium 水母 / 海藻森林、Redondo Beach 码头、东京涩谷与羽田机场、纽约时代广场、夏威夷威基基海滩和 Oceanside 海港。另有标注为回放的全天空观测录像。
 
 这些画面由原始机构或摄像头运营方提供，通过 YouTube 官方嵌入播放器或来源方公开图像加载；直播排期、地区可用性和信号状态由来源方决定，无法保证每一路持续在线。画面不可用时会在轮播周期后切换其他来源。Desk Hub 不下载、录制或转播这些内容。
 

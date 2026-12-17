@@ -18,7 +18,7 @@
     button { cursor: pointer; } small, .muted { color: #91a3b8; }
     header { display: flex; align-items: center; gap: 14px; height: 42px; margin-bottom: 12px; }
     header > div:first-child { flex: 0 0 auto; } header small { font-size: 10px; letter-spacing: .15em; } h1 { display: none; }
-    #clock { margin-left: auto; font-size: 18px; font-variant-numeric: tabular-nums; color: #91a3b8; }
+    #clock { font-size: 18px; font-variant-numeric: tabular-nums; color: #91a3b8; }
     header button { font-size: 10px; } #logout { display: none; }
     #agentOverview { font-size: 12px; font-weight: 650; color: #b0f0d4; }
     main { display: flex; flex-direction: column; gap: 10px; }
@@ -172,19 +172,68 @@ footer { align-items:center; flex-wrap:wrap; gap:4px 12px; border-top:1px solid 
 #attendanceSummary { margin-left:auto; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px 12px; min-width:0; }
 #taskQuota { flex:0 1 auto; }
 main > div > section:first-child { justify-content:space-between; }
+/* 任务详情底栏：额度与考勤保持同一行，只收紧间距和内边距。
+   空闲环境窗仍由后面的 ambient 规则改成上下排列。
+   @author Kai @date 2026/12/16 17:40 */
+body:not(.ambient-mode):not(.ambient-leaving) main > div > section:first-child {
+    flex-wrap:nowrap; align-items:center; gap:8px; padding-top:6px;
+}
+body:not(.ambient-mode):not(.ambient-leaving) #taskQuota {
+    flex-wrap:nowrap; gap:6px; min-width:0;
+}
+body:not(.ambient-mode):not(.ambient-leaving) #taskQuota .quota-provider {
+    flex-wrap:nowrap; gap:4px 8px; padding:2px 7px; box-shadow:2px 2px 0 #05040c;
+}
+body:not(.ambient-mode):not(.ambient-leaving) #taskQuota .quota-window {
+    gap:1px; padding-left:8px;
+}
+body:not(.ambient-mode):not(.ambient-leaving) #taskQuota .quota-main { font-size:13px; }
+body:not(.ambient-mode):not(.ambient-leaving) #taskQuota .quota-reset { font-size:10px; }
+body:not(.ambient-mode):not(.ambient-leaving) #attendanceSummary {
+    flex:0 0 auto; flex-wrap:nowrap; gap:4px 8px;
+}
+body:not(.ambient-mode):not(.ambient-leaving) #countdown { font-size:15px; }
 body.scene-active #taskQuota { opacity:0; pointer-events:none; }
 #taskQuota { transition:opacity 650ms ease; }
 @media (prefers-reduced-motion: reduce) { #taskQuota { transition:none; } }
 /* 断线只显示低对比小字，不遮挡任务与屏保。@author Kai @date 2026/11/03 08:48 */
 #offline { left:auto; right:12px; bottom:5px; transform:none; padding:0; border:0; background:transparent; color:#718096; font-size:10px; pointer-events:none; }
+/* 电脑端看板进程断开后整屏全黑，不继续亮着旧任务或视频。
+   @author Kai @date 2026/12/16 18:36 */
+#deskOfflineBlack { display:none; position:fixed; inset:0; background:#000; z-index:10001; }
+body.desk-offline #deskOfflineBlack { display:block; }
+body.desk-offline > header, body.desk-offline > main, body.desk-offline > footer, body.desk-offline #offline, body.desk-offline #oledScene { visibility:hidden; }
 /* 空闲环境窗口：只有工作日、已上班且连续无任务时才启用；视频不抢占任务态。 */
 #ambientQuotaTitle { display:none; color:#a9ced8; font-size:11px; font-weight:800; letter-spacing:.12em; }
-#ambientTimes { display:none; width:100%; padding:10px 12px; border:2px solid #514174; background:#17132a; box-shadow:3px 3px 0 #05040c; }
+#ambientTimes { display:none; width:100%; padding:6px 8px; border:1px solid #514174; background:#17132a; }
 .ambient-time-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; color:#d9c9f3; font-size:12px; }
 .ambient-time-heading span { color:#91a3b8; font-size:10px; }
-.ambient-time-row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-top:1px solid #514174; color:#91a3b8; font-size:11px; }
-.ambient-time-row strong { color:#a9ff81; font-size:17px; font-weight:800; font-variant-numeric:tabular-nums; }
-#ambientPanel { display:none; min-width:0; min-height:0; flex-direction:column; gap:8px; padding:10px; border:2px solid #71608f; background:#17132a; box-shadow:4px 4px 0 #05040c; opacity:0; transform:translateY(8px); transition:opacity .28s ease, transform .28s ease; }
+.ambient-time-row { display:flex; justify-content:space-between; align-items:center; gap:6px; padding:3px 0; border-top:1px solid #514174; color:#91a3b8; font-size:10px; }
+.ambient-time-row strong { color:#a9ff81; font-size:14px; font-weight:800; font-variant-numeric:tabular-nums; }
+/* 标题和时钟共用右侧一行，时钟列固定，放大模式另给顶栏保留安全边距。
+   @author Kai @date 2026/12/17 13:41 */
+#headerMeta {
+    display:grid; grid-template-columns:minmax(0, 1fr) max-content;
+    align-items:center; gap:8px; flex:1 1 auto; min-width:0;
+}
+#ambientRoomName {
+    display:none; min-width:0; text-align:right;
+    color:#d9c9f3; font-size:12px; font-weight:700;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+body.task-video-mode #ambientRoomName, body.ambient-mode #ambientRoomName { display:block; }
+header #agentOverview {
+    flex:0 1 auto; min-width:0; max-width:38%;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+#headerMeta #clock { grid-column:2; white-space:nowrap; }
+body.ambient-mode header { padding-inline-end:max(14px, env(safe-area-inset-right)); }
+@media (max-width:520px) {
+    header { gap:8px; }
+    #headerMeta { gap:6px; }
+    #clock { font-size:16px; }
+}
+#ambientPanel { display:none; min-width:0; min-height:0; flex-direction:column; gap:0; padding:0; border:0; background:transparent; box-shadow:none; opacity:0; transform:none; }
 #ambientPanel[hidden] { display:none !important; }
 .ambient-panel-heading, .ambient-panel-footer { display:flex; align-items:center; justify-content:space-between; gap:10px; min-width:0; }
 .ambient-panel-heading { color:#a9ced8; font-size:10px; letter-spacing:.08em; }
@@ -192,25 +241,32 @@ body.scene-active #taskQuota { opacity:0; pointer-events:none; }
 #ambientCategory { color:#e4d7ff; font-weight:800; }
 #ambientLocation, #ambientSource { color:#8292aa; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ambient-live-dot { width:7px; height:7px; flex:0 0 7px; border-radius:50%; background:#a9ff81; box-shadow:0 0 8px #a9ff8170; }
-#ambientPlayerWrap { position:relative; flex:1; min-height:0; overflow:hidden; background:#03040a; border:1px solid #514174; }
-#ambientPlayer { position:absolute; inset:0; width:100%; height:100%; }
-#ambientPlayer iframe, #ambientPlayer img { display:block; width:100%; height:100%; border:0; object-fit:cover; }
-#ambientPlayer iframe, #ambientPlayer img { pointer-events:none; }
-#ambientLoading { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#91a3b8; font-size:12px; background:linear-gradient(135deg,#100e22,#080a12); pointer-events:none; }
+#ambientPlayerWrap { position:relative; flex:1; min-height:0; overflow:hidden; background:transparent; border:0; }
+#ambientPlayer { position:absolute; inset:0; width:100%; height:100%; overflow:hidden; }
+/* 让嵌入页接收触摸，并保留底部的播放和全屏控件。
+   @author Kai @date 2026/12/17 11:51 */
+#ambientPlayer iframe, #ambientPlayer img { display:block; width:100%; height:100%; border:0; }
+#ambientPlayer iframe { pointer-events:auto; }
+#ambientPlayer img { object-fit:cover; pointer-events:none; }
+/* 直连直播在原播放器位置显示，同时保留触摸播放和全屏控件。
+   @author Kai @date 2026/12/17 12:25 */
+#ambientPlayer video { display:block; width:100%; height:100%; object-fit:contain; }
+#ambientLoading { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#91a3b8; font-size:12px; background:#0c1219; pointer-events:none; }
 #ambientLoading[hidden] { display:none; }
 .ambient-panel-footer strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#f7f4ff; font-size:13px; }
 .ambient-panel-footer span { flex:0 0 auto; font-size:10px; }
+body.ambient-mode, body.ambient-leaving { padding:6px 8px; }
 body.ambient-mode main, body.ambient-leaving main {
-    display:grid; grid-template-columns:minmax(190px, 30%) minmax(0, 1fr);
-    grid-template-rows:minmax(0, 1fr); gap:12px; align-items:stretch;
+    display:grid; grid-template-columns:minmax(132px, 16%) minmax(0, 1fr);
+    grid-template-rows:minmax(0, 1fr); gap:6px; align-items:stretch;
 }
 body.ambient-mode main > div, body.ambient-leaving main > div {
     grid-column:1; grid-row:1; order:0; min-width:0; min-height:0; overflow:hidden; display:flex; flex-direction:column;
 }
 body.ambient-mode #statusPanel > section:first-child, body.ambient-leaving #statusPanel > section:first-child {
     height:100%; min-height:0; flex:1; display:flex; flex-direction:column; flex-wrap:nowrap;
-    align-items:stretch; justify-content:flex-start; gap:12px; overflow:auto;
-    padding:12px; border:2px solid #514174; background:#17132a;
+    align-items:stretch; justify-content:flex-start; gap:6px; overflow:auto;
+    padding:6px; border:1px solid #514174; background:#17132a;
 }
 body.ambient-mode #ambientQuotaTitle, body.ambient-leaving #ambientQuotaTitle { display:block; }
 body.ambient-mode #taskQuota, body.ambient-leaving #taskQuota {
@@ -220,20 +276,64 @@ body.ambient-mode #taskQuota .quota-provider, body.ambient-leaving #taskQuota .q
     width:100%; display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:9px;
 }
 body.ambient-mode #taskQuota .quota-window, body.ambient-leaving #taskQuota .quota-window {
-    width:100%; flex-direction:row; justify-content:space-between; align-items:center;
-    padding:6px 0 0; border-left:0; border-top:1px solid #514174;
+    width:100%; max-width:100%; min-width:0; box-sizing:border-box;
+    flex-direction:column; align-items:flex-start; justify-content:flex-start;
+    padding:4px 0 0; border-left:0; border-top:1px solid #514174; gap:1px;
+    white-space:normal; overflow:hidden;
+}
+/* 窄栏里周额度的重置时间单独一行，不再和百分比挤出边框。
+   @author Kai @date 2026/12/17 09:53 */
+body.ambient-mode #taskQuota .quota-provider, body.ambient-leaving #taskQuota .quota-provider {
+    max-width:100%; box-sizing:border-box; box-shadow:none; overflow:hidden; padding:6px;
+}
+body.ambient-mode #taskQuota .quota-name,
+body.ambient-mode #taskQuota .quota-main,
+body.ambient-mode #taskQuota .quota-reset,
+body.ambient-leaving #taskQuota .quota-name,
+body.ambient-leaving #taskQuota .quota-main,
+body.ambient-leaving #taskQuota .quota-reset {
+    max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
 body.ambient-mode #attendanceSummary, body.ambient-leaving #attendanceSummary { display:none; }
 body.ambient-mode #ambientTimes, body.ambient-leaving #ambientTimes { display:block; }
-body.ambient-mode #agentPanel, body.ambient-leaving #agentPanel { display:none; }
-body.ambient-mode #ambientPanel, body.ambient-leaving #ambientPanel { display:flex; grid-column:2; grid-row:1; min-height:0; }
+/* 切到空闲画面时不再让整页跟着位移，减少卡顿。画面列表和时长只来自桌面设置。
+   @author Kai @date 2026/12/16 18:09 */
+body.ambient-mode main, body.ambient-leaving main { transition:none; }
+/* 只有空闲画面态隐藏任务页。一切回任务就立刻显示任务，不让视频再占着。
+   @author Kai @date 2026/12/16 18:16 */
+body.ambient-mode #agentPanel { display:none; }
+body.ambient-mode #ambientPanel { display:flex; grid-column:2; grid-row:1; min-height:0; }
 body.ambient-mode #ambientPanel { opacity:1; transform:translateY(0); }
+/* 单路放大时以 16:9 放置嵌入播放器，剩余空间透出看板背景。
+   @author Kai @date 2026/12/17 13:34 */
+body.ambient-mode { padding-right:0; }
+@media (orientation:landscape) {
+    body.ambient-mode #ambientPanel { container-type:size; }
+    body.ambient-mode #ambientPlayer iframe {
+        position:absolute; inset:0; margin:auto;
+        width:min(100cqw, calc(100cqh * 16 / 9));
+        height:min(100cqh, calc(100cqw * 9 / 16));
+    }
+}
 body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
+/* 横屏任务栏保留约 45% 宽度，右侧用单路直播。矮屏按实际可用高度等比缩小。
+   @author Kai @date 2026/12/17 12:21 */
+body.task-video-mode #ambientPanel { display:flex; opacity:1; flex:none; overflow:visible; }
+body.task-video-mode #ambientPlayerWrap { flex:none; width:100%; aspect-ratio:16 / 9; border-radius:8px; }
+@media (orientation:landscape) {
+    body.task-video-mode main {
+        display:grid; grid-template-columns:minmax(0, 9fr) minmax(0, 11fr);
+        grid-template-rows:minmax(0, 1fr) auto; gap:8px 14px;
+    }
+    body.task-video-mode #agentPanel { grid-column:1; grid-row:1; }
+    body.task-video-mode #ambientPanel { grid-column:2; grid-row:1; container-type:size; }
+    body.task-video-mode #ambientPlayerWrap { width:min(100%, calc(100cqh * 16 / 9)); align-self:center; }
+    body.task-video-mode #statusPanel { grid-column:1 / -1; grid-row:2; }
+}
 @media (max-width:680px) and (orientation:landscape) {
-    body.ambient-mode main, body.ambient-leaving main { grid-template-columns:minmax(168px, 32%) minmax(0, 1fr); gap:8px; }
-    body.ambient-mode #statusPanel > section:first-child, body.ambient-leaving #statusPanel > section:first-child { padding:8px; gap:8px; }
-    .ambient-time-row strong { font-size:14px; }
-    #ambientPanel { padding:7px; gap:6px; }
+    body.ambient-mode main, body.ambient-leaving main { grid-template-columns:minmax(120px, 18%) minmax(0, 1fr); gap:4px; }
+    body.ambient-mode #statusPanel > section:first-child, body.ambient-leaving #statusPanel > section:first-child { padding:4px; gap:4px; }
+    .ambient-time-row strong { font-size:13px; }
 }
 @media (orientation:portrait) {
     body.ambient-mode main, body.ambient-leaving main { display:flex; }
@@ -242,7 +342,11 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
 </style>
 <header>
     <div><small>DESK / LIVE</small><h1>Agent 工作台</h1></div>
-    <span id="agentOverview" class="pill">等待任务</span><div id="clock"></div>
+    <span id="agentOverview" class="pill">等待任务</span>
+    <div id="headerMeta">
+        <span id="ambientRoomName"></span>
+        <div id="clock">--:--:--</div>
+    </div>
     <!-- @author Kai @date 2026/10/23 16:29：手机直接使用可视高度布局，移除无效全屏按钮与顶栏占位。 -->
     <button id="logout" hidden>重新连接</button>
 </header>
@@ -262,17 +366,13 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
         </div>
     </section><section><h2>待你处理</h2><div id="attention" class="muted">暂无提醒</div></section></div>
     <section id="agentPanel"><div class="row"><h2>开发动态</h2></div><div id="agents"></div><details id="history"><summary id="historyLabel">已结束任务</summary><div id="historyList"></div></details><div id="adapters" class="muted"></div></section>
-    <section id="ambientPanel" hidden aria-label="空闲环境窗口">
-        <div class="ambient-panel-heading">
-            <div><span class="ambient-live-dot"></span><span id="ambientBadge">AMBIENT WINDOW</span><span id="ambientCategory">星空观测</span></div>
-            <span id="ambientLocation"></span>
-        </div>
+    <section id="ambientPanel" hidden aria-label="看板视频">
         <div id="ambientPlayerWrap"><div id="ambientPlayer"></div><div id="ambientLoading">正在连接远端画面…</div></div>
-        <div class="ambient-panel-footer"><strong id="ambientTitle">等待环境画面</strong><span id="ambientSource">静音 · 自动轮播</span></div>
     </section>
 </main>
 <footer><span id="connection">未连接</span><span id="synced">尚未同步</span></footer>
 <canvas id="oledScene" hidden aria-label="Token 用量屏保，轻点查看任务监控"></canvas>
+<div id="deskOfflineBlack" aria-hidden="true"></div>
 <script>
     /** 看板客户端模块。@author Kai @date 2026/10/23 15:51 @description 只由本地时钟驱动秒级显示，状态通过推送更新。 */
     // @author Kai @date 2026/10/23 16:34：新完成任务持续提醒到用户确认，不重复弹出历史完成记录。
@@ -283,32 +383,16 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
     const noticeKey = (task) => task.tool + ":" + task.task_id + ":" + task.occurred_at;
     const needsReview = (task) => task.state === "completed" && !task.viewed && new Date(task.occurred_at).getTime() >= noticeSince && !viewed.has(noticeKey(task));
     const labels = {queued: "等待执行", running: "执行中", waiting_user: "等待确认", completed: "完成", failed: "失败", interrupted: "已中断", unknown: "未知"};
-    // 只在空闲态加载外部画面；视频使用官方 YouTube 嵌入播放器并强制静音。
-    // 来源由各观测站、机构或摄像头运营方发布，网络/直播排期变化时会自动轮换。
-    const AMBIENT_IDLE_MS = 5 * 60 * 1000;
-    const AMBIENT_ROTATE_MS = 8 * 60 * 1000;
-    const AMBIENT_SOURCES = [
-        {title:"阿塔卡马高原星空",category:"星空监测",location:"ALMA · 智利阿塔卡马",provider:"Asahi Shimbun / ALMA",videoId:"BVKRAzTSnB0",note:"全天候星空直播"},
-        {title:"木曾观测所流星监测",category:"星空监测",location:"东京大学木曾观测所 · 日本",provider:"Asahi Shimbun / Kiso Observatory",videoId:"_HZDjlfTuvQ",note:"全天候流星监测"},
-        {title:"全天空望远镜",category:"星空观测",location:"密苏里州 · 美国",provider:"SkiesLIVE",channelId:"UC58Uy2T1LpBHWas43CuOSDQ",kind:"conditional",note:"晴朗夜晚开播，其他时段可能离线"},
-        {title:"全天空相机图像",category:"星空观测",location:"SkiesLIVE Observatory · 美国",provider:"SkiesLIVE",type:"image",url:"https://www.skieslive.com/allsky/allsky.jpg",note:"观测站图像更新，夜间更有看点"},
-        {title:"国际空间站地球视角",category:"太空与地球",location:"近地轨道",provider:"NASA",videoId:"zY-ep8L9KGQ",note:"官方 ISS 直播；信号切换时可能出现蓝屏或黑屏"},
-        {title:"甚大天线阵列",category:"太空与地球",location:"新墨西哥州 · 美国",provider:"VLA Today",videoId:"cIqrAg-p3Q0",note:"全天候射电望远镜阵列"},
-        {title:"深空无线电天线",category:"太空与地球",location:"波鸿天文台 · 德国",provider:"AMSAT-DL",videoId:"NKTeaeXVSS8",note:"深空无线电观测"},
-        {title:"欧洲与非洲云图",category:"太空与地球",location:"地球同步卫星视角",provider:"EUMETSAT",videoId:"nigtvuOspmM",note:"卫星视角观察云层变化"},
-        {title:"太阳实时观测",category:"太空与地球",location:"太阳观测台",provider:"SolarObservatory",videoId:"i7zv14fnZzc",note:"太阳表面与活动"},
-        {title:"水母馆",category:"海洋与生物",location:"Monterey Bay Aquarium · 美国",provider:"Monterey Bay Aquarium",videoId:"eQ_foBERmzA",kind:"scheduled",note:"当地时间每日 07:00–19:00 直播，其他时段可能播放预录画面"},
-        {title:"海藻森林",category:"海洋与生物",location:"Monterey Bay Aquarium · 美国",provider:"Monterey Bay Aquarium",videoId:"w3LjpFhySTg",kind:"scheduled",note:"当地时间每日 07:00–19:00 直播，其他时段可能播放预录画面"},
-        {title:"Redondo 海滩与码头",category:"世界实时窗口",location:"Redondo Beach · 加州",provider:"City of Redondo Beach",videoId:"TuVOKRP7IBA",note:"城市官方海岸摄像头"},
-        {title:"东京涩谷十字路口",category:"世界实时窗口",location:"Shibuya · 东京",provider:"ANNnewsCH / TV Asahi",videoId:"5B4LmH4JbnY",note:"电视台官方街景直播，频道暂停时可能离线"},
-        {title:"东京羽田机场跑道",category:"世界实时窗口",location:"Haneda Airport · 东京",provider:"朝日新聞LIVE",videoId:"_o2Ejpmets8",note:"机场与跑道实时视角，频道暂停时可能离线"},
-        {title:"纽约时代广场 4K",category:"世界实时窗口",location:"Times Square · 纽约",provider:"EarthCam",videoId:"ZxCeWQ3Lcig",note:"EarthCam 官方城市直播"},
-        {title:"夏威夷威基基海滩",category:"世界实时窗口",location:"Waikiki Beach · 檀香山",provider:"EarthCam",videoId:"z_Dn0wGfGSU",note:"海滩、钻石山与海面直播"},
-        {title:"Oceanside 海港",category:"世界实时窗口",location:"Oceanside Harbor · 加州",provider:"America's Boating Club Oceanside",channelId:"UCwtwNjuQsTiCK8EUJtJd8YQ",kind:"scheduled",note:"海港摄像头按当地时段切换视角，偶尔维护离线"},
-        {title:"全天空星流回放",category:"星空观测",location:"美国全天空相机",provider:"Norman Revere",videoId:"zmLWq5Ijg0A",kind:"replay",note:"近期 4K 全天空观测录像，非实时直播"}
-    ];
+    // 播哪些、空闲多久、每个画面多久，都只读桌面设置下发的 display。
+    // @author Kai @date 2026/12/16 18:09
     let ambientIdleSince = null, ambientActive = false, ambientRotateTimer = null;
+    let ambientCommandAt = "";
+    let ambientManualPlay = false;
+    // 手动停止后先保持安静，等下一次空闲播放或新的桌面播放命令。
+    let taskVideoStopped = false;
     let ambientImageRefreshTimer = null, ambientHideTimer = null, ambientLoadingTimer = null, ambientSourceRetryTimer = null;
+    // 播放库按需加载，媒体实例随当前画面销毁。
+    let hlsLibrary = null, disposeAmbientVideo = null;
     let currentAmbientIndex = -1, currentAmbientSource = null;
     // 连接和缓存状态只保存在本设备；任务权威数据保存在 Windows SQLite。
     let token = localStorage.getItem("desk-hub-token") || "";
@@ -336,6 +420,10 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
         online = value; el("offline").hidden = value || !data;
         text("connection", value ? "● 实时同步" : "● 等待重连");
         el("connection").className = value ? "online" : "offline";
+        // 已经连上过看板后，电脑端下线就全黑；登录页还在时不挡输入。
+        const black = !!token && el("login").hidden && !value;
+        document.body.classList.toggle("desk-offline", black);
+        if (black) leaveAmbientMode();
         tick();
     }
     /** 去掉 Cursor 日志包在请求外的时间戳和查询标签。
@@ -358,8 +446,13 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
         }
         return [...sessions.values()];
     }
-    function hasOutstandingTasks() {
-        return latestSessionTasks().some(task => !["completed", "interrupted"].includes(task.state));
+    /** 判断最新一轮是否仍在运行或等待操作，历史记录和完成提示不阻断空闲计时。
+     * @return 是否有需要保持任务页的活动任务
+     * @author Kai
+     * @date 2026/12/17 13:17
+     */
+    function hasActiveTasks() {
+        return latestSessionTasks().some(task => ["queued", "running", "waiting_user"].includes(task.state));
     }
     /** 工作时间判断沿用助手导出的上班、预计下班和实际下班卡，不自行推算工时。 */
     function isAmbientWorkWindow(attendance) {
@@ -370,6 +463,26 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
         if (Number.isFinite(punchedOut) && punchedOut >= started) return false;
         return true;
     }
+    /** 空闲多久、每个画面多久、是否播放，只看助手设置。 */
+    function ambientPrefs() {
+        const display = data?.attendance?.display || {};
+        const idle = Number(display.desk_hub_ambient_idle_minutes);
+        const rotate = Number(display.desk_hub_ambient_rotate_minutes);
+        return {
+            enabled: display.desk_hub_ambient_enabled !== false,
+            idleMs: (Number.isFinite(idle) ? Math.max(0, Math.min(180, idle)) : 5) * 60 * 1000,
+            rotateMs: (Number.isFinite(rotate) ? Math.max(1, Math.min(60, rotate)) : 8) * 60 * 1000,
+        };
+    }
+    function activeSources() {
+        const list = data?.attendance?.display?.desk_hub_ambient_sources;
+        if (!Array.isArray(list)) return [];
+        return list.filter((item) => item && item.title && (
+            (item.type === "youtube" && (item.video_id || item.channel_id)) ||
+            (["bilibili", "douyin", "huya", "douyu"].includes(item.type) && item.room_id) ||
+            ((item.type === "image" || item.type === "page") && String(item.url || "").startsWith("https://"))
+        ));
+    }
     function updateAmbientTimes() {
         const attendance = data?.attendance;
         text("ambientDay", attendance?.workday === true ? "工作日" : attendance?.workday === false ? "休息日" : "状态未知");
@@ -377,32 +490,175 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
         text("ambientTarget", attendance?.ok && attendance.target_time ? time(attendance.target_time) : "待确认");
         text("ambientClockOut", attendance?.ok && attendance.latest_out ? time(attendance.latest_out) : "未打卡");
     }
-    function nextAmbientSource() {
-        if (AMBIENT_SOURCES.length === 0) return null;
-        const choices = AMBIENT_SOURCES.map((source, index) => ({source, index})).filter(item => item.index !== currentAmbientIndex);
-        const picked = choices[Math.floor(Math.random() * choices.length)] || {source:AMBIENT_SOURCES[0], index:0};
+    /** 自动轮播随机选源，托盘的下一路按列表顺序前进。
+     * @param ordered 是否按当前画面之后的顺序切换
+     * @return 下一条画面资源
+     * @author Kai
+     * @date 2026/12/17 15:34
+     */
+    function nextAmbientSource(ordered = false) {
+        const sources = activeSources();
+        if (sources.length === 0) return null;
+        if (ordered) {
+            const current = currentAmbientSource;
+            const target = item => item.video_id || item.channel_id || item.room_id || item.url;
+            const index = current
+                ? sources.findIndex(item => item.type === current.type && target(item) === target(current))
+                : -1;
+            currentAmbientIndex = (index + 1) % sources.length;
+            return sources[currentAmbientIndex];
+        }
+        const choices = sources.map((source, index) => ({source, index})).filter(item => item.index !== currentAmbientIndex);
+        const picked = choices[Math.floor(Math.random() * choices.length)] || {source:sources[0], index:0};
         currentAmbientIndex = picked.index;
         return picked.source;
     }
     function stopAmbientPlayer() {
+        disposeAmbientVideo?.();
+        disposeAmbientVideo = null;
         clearInterval(ambientImageRefreshTimer); ambientImageRefreshTimer = null;
         clearTimeout(ambientLoadingTimer); ambientLoadingTimer = null;
         clearTimeout(ambientSourceRetryTimer); ambientSourceRetryTimer = null;
         el("ambientPlayer").replaceChildren();
+        el("ambientLoading").textContent = "正在连接远端画面…";
         el("ambientLoading").hidden = false;
+    }
+    /** 按需加载随看板发布的 HLS 播放库。
+     * @return 已加载的 HLS 播放器构造函数
+     * @author Kai
+     * @date 2026/12/17 12:25
+     */
+    function loadHlsLibrary() {
+        if (!hlsLibrary) {
+            hlsLibrary = new Promise((resolve, reject) => {
+                const script = document.createElement("script");
+                script.src = "/assets/hls.light.min.js";
+                script.onload = () => window.Hls ? resolve(window.Hls) : reject(new Error("HLS 播放器未注册"));
+                script.onerror = () => reject(new Error("HLS 播放器加载失败"));
+                document.head.append(script);
+            }).catch(error => {
+                hlsLibrary = null;
+                throw error;
+            });
+        }
+        return hlsLibrary;
+    }
+    /** 识别网页列表里直接填写的 HLS 地址，查询参数不影响识别。
+     * @param source 已清洗的看板资源
+     * @return 资源是否为 HLS 播放列表
+     * @author Kai
+     * @date 2026/12/17 12:25
+     */
+    function isHlsSource(source) {
+        return source.type === "page" && /\.m3u8$/i.test(new URL(source.url, location.href).pathname);
+    }
+    /** 在看板中静音自动播放 HLS，切换画面时停止拉取媒体。
+     * @param source 直播资源
+     * @param container 播放器容器
+     * @author Kai
+     * @date 2026/12/17 12:25
+     */
+    async function playAmbientHls(source, container) {
+        const video = document.createElement("video");
+        video.autoplay = true;
+        video.defaultMuted = true;
+        video.muted = true;
+        video.playsInline = true;
+        video.controls = true;
+        video.setAttribute("aria-label", source.title || "直播");
+        const loading = el("ambientLoading");
+        let engine;
+        let disposed = false;
+        const showFailure = () => {
+            if (disposed) return;
+            loading.textContent = "直播暂不可用，请检查媒体地址和网络";
+            loading.hidden = false;
+        };
+        video.addEventListener("playing", () => { if (!disposed) loading.hidden = true; });
+        video.addEventListener("error", showFailure);
+        video.addEventListener("canplay", () => {
+            if (disposed) return;
+            loading.hidden = true;
+            // 若系统要求手动启动，保留视频原生播放按钮。
+            video.play().catch(() => {});
+        }, {once:true});
+        container.append(video);
+        disposeAmbientVideo = () => {
+            disposed = true;
+            engine?.destroy();
+            video.pause();
+            video.removeAttribute("src");
+            video.load();
+        };
+        try {
+            if (video.canPlayType("application/vnd.apple.mpegurl")) {
+                video.src = source.url;
+            } else {
+                const HlsPlayer = await loadHlsLibrary();
+                if (disposed) return;
+                if (!HlsPlayer.isSupported()) {
+                    showFailure();
+                    return;
+                }
+                engine = new HlsPlayer({capLevelToPlayerSize:true});
+                engine.on(HlsPlayer.Events.ERROR, (_event, detail) => {
+                    if (detail.fatal) showFailure();
+                });
+                engine.loadSource(source.url);
+                engine.attachMedia(video);
+            }
+        } catch {
+            showFailure();
+        }
+    }
+    /** 为看板直接播放的网页或直播创建可交互的播放器。
+     * @param source 已清洗的画面资源
+     * @return 平台对应的 iframe
+     * @author Kai
+     * @date 2026/12/17 12:11
+     */
+    function createAmbientFrame(source) {
+        let embed = source.url;
+        if (source.type === "youtube") {
+            const hd = "autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&vq=hd1080";
+            embed = source.channel_id
+                ? "https://www.youtube-nocookie.com/embed/live_stream?channel=" + encodeURIComponent(source.channel_id) + "&" + hd
+                : "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(source.video_id || "") + "?" + hd;
+        } else if (source.type === "bilibili") {
+            // 使用活动播放器的官方参数隐藏弹幕、互动区和入口，保留画质及全屏控制。
+            // @author Kai @date 2026/12/17 12:34
+            const params = new URLSearchParams({
+                cid:source.room_id, mute:"1", quality:"1", fullscreen:"1",
+                danmaku:"0", sendpanel:"0", send:"0", entrance:"0", recommend:"0", enableAutoPlayTips:"0"
+            });
+            embed = "https://www.bilibili.com/blackboard/live/live-activity-player.html?" + params.toString();
+        } else if (source.type === "douyin") {
+            embed = "https://live.douyin.com/" + encodeURIComponent(source.room_id);
+        } else if (source.type === "huya") {
+            embed = "https://liveshare.huya.com/iframe/" + encodeURIComponent(source.room_id);
+        } else if (source.type === "douyu") {
+            embed = "https://www.douyu.com/" + encodeURIComponent(source.room_id);
+        }
+        const frame = document.createElement("iframe");
+        frame.src = embed;
+        frame.title = source.title;
+        frame.allow = "autoplay; fullscreen";
+        frame.referrerPolicy = "strict-origin-when-cross-origin";
+        return frame;
     }
     function showAmbientSource(source) {
         if (!ambientActive || !source) return;
         currentAmbientSource = source;
         stopAmbientPlayer();
-        text("ambientTitle", source.title);
-        text("ambientCategory", source.category);
-        text("ambientLocation", source.location);
-        const mediaLabel = source.kind === "replay" ? "精选回放" : source.type === "image" ? "实时图像" : source.kind === "scheduled" ? "定时直播 / 回放" : source.kind === "conditional" ? "条件直播" : "直播画面";
-        text("ambientSource", mediaLabel + " · " + source.provider);
-        el("ambientSource").title = source.note || source.provider;
+        // 标题跟随轮播切换，截断时仍可查看完整名称。
+        text("ambientRoomName", source.title || "直播画面");
+        el("ambientRoomName").title = source.title || "直播画面";
         const player = el("ambientPlayer");
-        if (source.type === "image") {
+
+        const hls = isHlsSource(source);
+        if (hls) {
+            playAmbientHls(source, player);
+        } else if (source.type === "image") {
             const image = document.createElement("img");
             image.alt = source.title;
             image.decoding = "async";
@@ -416,73 +672,131 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
             player.append(image);
             refresh();
             ambientImageRefreshTimer = setInterval(refresh, 5 * 60 * 1000);
-        } else {
-            const frame = document.createElement("iframe");
-            const base = source.videoId
-                ? "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(source.videoId)
-                : "https://www.youtube-nocookie.com/embed/live_stream?channel=" + encodeURIComponent(source.channelId);
-            const params = new URLSearchParams({
-                autoplay:"1", mute:"1", playsinline:"1", controls:"0", rel:"0",
-                modestbranding:"1", iv_load_policy:"3", disablekb:"1"
-            });
-            frame.src = base + "?" + params.toString();
-            frame.title = source.title;
-            frame.allow = "autoplay; encrypted-media; picture-in-picture";
-            frame.referrerPolicy = "strict-origin-when-cross-origin";
-            frame.setAttribute("tabindex", "-1");
+        } else if (source.type === "youtube" || ["bilibili", "douyin", "huya", "douyu", "page"].includes(source.type)) {
+            const frame = createAmbientFrame(source);
             frame.onload = () => { if (ambientActive && currentAmbientSource === source) el("ambientLoading").hidden = true; };
             player.append(frame);
         }
-        ambientLoadingTimer = setTimeout(() => { if (ambientActive) el("ambientLoading").hidden = true; }, 12000);
+        if (!hls) {
+            ambientLoadingTimer = setTimeout(() => { if (ambientActive) el("ambientLoading").hidden = true; }, 12000);
+        }
         clearTimeout(ambientRotateTimer);
         ambientRotateTimer = setTimeout(() => {
             if (ambientActive) showAmbientSource(nextAmbientSource());
-        }, AMBIENT_ROTATE_MS);
+        }, ambientPrefs().rotateMs);
     }
-    function enterAmbientMode() {
-        if (ambientActive) return;
+    /** 切换大画面和任务小窗时复用同一个播放器，保留当前直播。
+     * @param source 桌面指定的画面，省略时沿用当前画面或按配置选取
+     * @param compact 是否与正在执行的任务并排显示
+     * @author Kai
+     * @date 2026/12/17 11:57
+     */
+    function enterAmbientMode(source, compact = false) {
         ambientActive = true;
         clearTimeout(ambientHideTimer);
         el("ambientPanel").hidden = false;
         document.body.classList.remove("ambient-leaving");
-        document.body.classList.add("ambient-mode");
-        updateAmbientTimes();
-        showAmbientSource(nextAmbientSource());
+        document.body.classList.toggle("ambient-mode", !compact);
+        document.body.classList.toggle("task-video-mode", compact);
+        if (!compact) updateAmbientTimes();
+        if (source || !currentAmbientSource) showAmbientSource(source || nextAmbientSource());
     }
     function leaveAmbientMode() {
-        if (!ambientActive) return;
         ambientActive = false;
         clearTimeout(ambientRotateTimer); ambientRotateTimer = null;
         clearInterval(ambientImageRefreshTimer); ambientImageRefreshTimer = null;
         clearTimeout(ambientLoadingTimer); ambientLoadingTimer = null;
         clearTimeout(ambientSourceRetryTimer); ambientSourceRetryTimer = null;
+        clearTimeout(ambientHideTimer);
         stopAmbientPlayer();
         currentAmbientSource = null;
-        document.body.classList.remove("ambient-mode");
-        document.body.classList.add("ambient-leaving");
-        clearTimeout(ambientHideTimer);
-        ambientHideTimer = setTimeout(() => {
-            if (!ambientActive) {
-                el("ambientPanel").hidden = true;
-                document.body.classList.remove("ambient-leaving");
-            }
-        }, 280);
+        document.body.classList.remove("ambient-mode", "ambient-leaving");
+        document.body.classList.remove("task-video-mode");
+        el("ambientPanel").hidden = true;
     }
-    /** 任务优先；只有工作日、已上班、未下班且连续 5 分钟无待执行任务才播放。 */
-    function updateAmbientMode() {
-        const eligible = !!token && online && !document.hidden &&
-            window.matchMedia("(orientation: landscape)").matches &&
-            isAmbientWorkWindow(data?.attendance);
-        if (!eligible || hasOutstandingTasks()) {
-            ambientIdleSince = null;
-            leaveAmbientMode();
+    /** 桌面点了立即播放之后才出现的任务，仍要抢回任务页。 */
+    function taskSince(commandAt) {
+        const cutoff = Date.parse(commandAt);
+        if (!Number.isFinite(cutoff)) return false;
+        return (data?.agents || []).some((task) => {
+            if (task.title === "Guardian review") return false;
+            if (["completed", "interrupted"].includes(task.state) && !needsReview(task)) return false;
+            const when = Date.parse(task.occurred_at);
+            return Number.isFinite(when) && when > cutoff;
+        });
+    }
+    /** 处理桌面播放控制，有待查看的任务时使用小窗。
+     * @param compact 当前是否要保留任务页
+     * @author Kai
+     * @date 2026/12/17 12:19
+     */
+    function applyAmbientCommand(compact) {
+        const command = data?.attendance?.display?.desk_hub_ambient_command;
+        if (!command || !command.at || command.at === ambientCommandAt) return;
+        ambientCommandAt = command.at;
+        if (command.action === "play" && activeSources().length) {
+            ambientManualPlay = true;
+            taskVideoStopped = false;
+            enterAmbientMode(command.source || undefined, compact);
             return;
         }
-        if (ambientIdleSince === null) ambientIdleSince = Date.now();
-        const idleLongEnough = Date.now() - ambientIdleSince >= AMBIENT_IDLE_MS;
-        const alerting = Date.now() < alertUntil;
-        if (idleLongEnough && !alerting) enterAmbientMode();
-        else leaveAmbientMode();
+        if (command.action === "source" && command.source) {
+            ambientManualPlay = true;
+            taskVideoStopped = false;
+            enterAmbientMode(command.source, compact);
+            return;
+        }
+        if (command.action === "next") {
+            ambientManualPlay = true;
+            taskVideoStopped = false;
+            enterAmbientMode(nextAmbientSource(true), compact);
+            return;
+        }
+        if (command.action === "stop") {
+            ambientManualPlay = false;
+            taskVideoStopped = true;
+            ambientIdleSince = Date.now();
+            leaveAmbientMode();
+        }
+    }
+    /** 任务页可见时持续播放小窗，达到空闲条件后在原播放器上放大。
+     * @author Kai
+     * @date 2026/12/17 12:19
+     */
+    function updateAmbientMode() {
+        if (!online || !token || document.hidden || document.body.classList.contains("scene-active")) {
+            if (ambientActive) leaveAmbientMode();
+            ambientIdleSince = null;
+            return;
+        }
+        const holdTaskPage = hasActiveTasks();
+        applyAmbientCommand(holdTaskPage);
+        if (ambientManualPlay && taskSince(ambientCommandAt)) {
+            ambientManualPlay = false;
+            ambientIdleSince = null;
+        }
+        const prefs = ambientPrefs();
+        const hasSources = activeSources().length > 0;
+        if (ambientManualPlay && (hasSources || currentAmbientSource)) {
+            enterAmbientMode(undefined, holdTaskPage);
+            return;
+        }
+        if (!prefs.enabled || !hasSources) {
+            ambientIdleSince = null;
+            if (ambientActive) leaveAmbientMode();
+            return;
+        }
+        const canExpand = !holdTaskPage &&
+            window.matchMedia("(orientation: landscape)").matches &&
+            isAmbientWorkWindow(data?.attendance);
+        if (!canExpand) ambientIdleSince = null;
+        else if (ambientIdleSince === null) ambientIdleSince = Date.now();
+        if (canExpand && Date.now() - ambientIdleSince >= prefs.idleMs) {
+            taskVideoStopped = false;
+            enterAmbientMode();
+        } else if (!taskVideoStopped) {
+            enterAmbientMode(undefined, true);
+        }
     }
     /** 绘制任务卡片。@param task 统一任务 @return DOM 元素 @author Kai @date 2026/10/23 15:51 */
     function taskCard(task) {
@@ -540,11 +854,12 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
     }
     /** 每秒本地重算，离线或过期时停止呈现实时倒计时。@author Kai @date 2026/10/23 15:51 */
     function tick() {
+        // 时钟优先刷新，视频或考勤更新失败也不影响当前时间显示。
+        text("clock", new Date().toLocaleTimeString("zh-CN", {hour12: false, timeZone: "Asia/Shanghai"}));
         updateOled();
         updateAmbientMode();
         updateAmbientTimes();
         updateTaskQuota();
-        text("clock", new Date().toLocaleTimeString("zh-CN", {hour12: false, timeZone: "Asia/Shanghai"}));
         if (!data) return;
         const a = data.attendance;
         el("workProgress").hidden = true;
@@ -690,7 +1005,7 @@ body.ambient-leaving #ambientPanel { opacity:0; transform:translateY(8px); }
         }
         if (online) eventsInitialized = true;
         // 正在执行或等待用户的任务持续展示监控；休息/下班黑屏也不能覆盖重要事件。
-        const active = latest.some(task => ["queued", "running", "waiting_user"].includes(task.state));
+        const active = hasActiveTasks();
         const important = online && (Date.now() < alertUntil || active);
         switchScene(enabled && !!token && Date.now() >= inspectUntil && !important);
         oled.dataset.quiet = quiet ? "yes" : "no";

@@ -1,0 +1,49 @@
+# Copyright (c) iGroup China.
+# All rights reserved.
+"""画面配置解析。"""
+
+import unittest
+
+from ambient_sources import effective_sources, parse_sources
+
+
+class AmbientSourceParseTest(unittest.TestCase):
+    def test_empty_text_uses_checked_defaults(self) -> None:
+        sources, errors = parse_sources("")
+        self.assertEqual(sources, [])
+        self.assertEqual(errors, [])
+        titles = [item["title"] for item in effective_sources(sources)]
+        self.assertIn("泸沽湖星空", titles)
+        self.assertIn("SkiesLIVE 全天空", titles)
+
+    def test_youtube_link_keeps_video_id(self) -> None:
+        sources, errors = parse_sources("星空 | youtube | https://www.youtube.com/watch?v=zY-ep8L9KGQ")
+        self.assertEqual(errors, [])
+        self.assertEqual(sources[0]["video_id"], "zY-ep8L9KGQ")
+
+    def test_bilibili_room_is_kept(self) -> None:
+        sources, errors = parse_sources("湖边 | bilibili | 房间 22694438")
+        self.assertEqual(errors, [])
+        self.assertEqual(sources[0]["room_id"], "22694438")
+
+    def test_youtube_rejects_bad_id_and_foreign_website(self) -> None:
+        """验证解析不会截断伪造 ID 或从其他域名提取视频。
+
+        @author Kai
+        @date 2026/12/17 13:52
+        """
+        for target in (
+            "2783282721500000000",
+            "https://www.youtube.com/watch?v=zY-ep8L9KGQlong",
+            "https://example.org/watch?v=zY-ep8L9KGQ",
+        ):
+            with self.subTest(target=target):
+                sources, errors = parse_sources(f"直播 | youtube | {target}")
+                self.assertEqual(sources, [])
+                self.assertEqual(len(errors), 1)
+
+    def test_douyin_link_keeps_room_id(self) -> None:
+        sources, errors = parse_sources("星空 | douyin | https://live.douyin.com/394260640881")
+        self.assertEqual(errors, [])
+        self.assertEqual(sources[0]["type"], "douyin")
+        self.assertEqual(sources[0]["room_id"], "394260640881")

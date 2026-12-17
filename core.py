@@ -30,12 +30,27 @@ def attendance(source):
     now = datetime.now(TZ)
     result = {"ok": False, "workday": None, "source": "AttendanceHelper/status.json", "error": "数据暂不可用"}
     # @author Kai @date 2026/10/23 16:18：只读取桌面展示配置白名单，绝不将凭据配置发送给网页。
-    result["display"] = {"display_mode": "near", "near_minutes": 20, "far_display": "clock_in", "desk_hub_oled": False}
+    result["display"] = {
+        "display_mode": "near",
+        "near_minutes": 20,
+        "far_display": "clock_in",
+        "desk_hub_oled": False,
+        "desk_hub_ambient_enabled": True,
+        "desk_hub_ambient_idle_minutes": 5,
+        "desk_hub_ambient_rotate_minutes": 8,
+        "desk_hub_ambient_command": None,
+    }
+    configured_sources = None
     try:
         config = read_json(source / "config.json")
         result["display"].update({key: config[key] for key in result["display"] if key in config})
+        configured_sources = config.get("desk_hub_ambient_sources")
     except (OSError, ValueError):
         pass
+    # 画面列表单独清洗后再下发，避免把任意地址直接塞进页面。
+    from .ambient_sources import effective_sources, sanitize_command
+    result["display"]["desk_hub_ambient_sources"] = effective_sources(configured_sources)
+    result["display"]["desk_hub_ambient_command"] = sanitize_command(result["display"].get("desk_hub_ambient_command"))
     # 只使用有效年份节假日表，接口失败时不将普通周末推断成休息日。
     try:
         cache = read_json(source / "cache.json")

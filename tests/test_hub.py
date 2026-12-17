@@ -28,6 +28,18 @@ from desk_hub.local_codex import LocalCodex
 from desk_hub.local_cursor import LocalCursor, cursor_log_roots, read_cursor_read_state
 
 
+def test_hls_player_script_available_before_login():
+    """验证看板可以从自身服务加载 HLS 播放脚本和正确的媒体类型。
+
+    @author Kai
+    @date 2026/12/17 12:26
+    """
+    response = TestClient(app).get("/assets/hls.light.min.js")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/javascript")
+    assert b"1.7.3" in response.content
+
+
 def test_cursor_refresh_uses_decrypted_access_token(tmp_path, monkeypatch):
     """验证 Cursor 加密会话可刷新额度，且缓存不包含访问凭据。
 

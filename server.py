@@ -252,6 +252,17 @@ async def index():
     return FileResponse(ROOT / "static" / "index.html")
 
 
+@app.get("/assets/hls.light.min.js")
+async def hls_player_library():
+    """提供内置的 HLS 播放库，手机可以直接从看板加载。
+
+    @return 打包内的播放器脚本
+    @author Kai
+    @date 2026/12/17 12:25
+    """
+    return FileResponse(ROOT / "static" / "vendor" / "hls.light.min.js", media_type="text/javascript")
+
+
 @app.get("/api/{resource}")
 async def get_resource(resource: str):
     """获取授权快照。@param resource 资源名 @return 快照或资源 @author Kai @date 2026/10/23 15:51"""

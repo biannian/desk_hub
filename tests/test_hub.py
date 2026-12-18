@@ -28,16 +28,35 @@ from desk_hub.local_codex import LocalCodex
 from desk_hub.local_cursor import LocalCursor, cursor_log_roots, read_cursor_read_state
 
 
-def test_hls_player_script_available_before_login():
-    """验证看板可以从自身服务加载 HLS 播放脚本和正确的媒体类型。
+def test_dashboard_assets_stay_available_after_startup_files_disappear(tmp_path, monkeypatch):
+    """验证临时目录里的首页与脚本消失后，登录前仍可读取两项资源。
 
+    @param tmp_path 模拟单文件程序的解包目录
+    @param monkeypatch 临时切换静态资源目录
     @author Kai
-    @date 2026/12/17 12:26
+    @date 2026/12/17 17:38
     """
-    response = TestClient(app).get("/assets/hls.light.min.js")
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("text/javascript")
-    assert b"1.7.3" in response.content
+    from desk_hub import server
+
+    page = tmp_path / "static" / "index.html"
+    script = tmp_path / "static" / "vendor" / "hls.light.min.js"
+    script.parent.mkdir(parents=True)
+    with_page = b"<!doctype html><title>Desk Hub</title>"
+    with_script = b"window.Hls = {};"
+    page.write_bytes(with_page)
+    script.write_bytes(with_script)
+    monkeypatch.setattr(server, "ROOT", tmp_path)
+    with TestClient(app) as client:
+        page.unlink()
+        script.unlink()
+        for url, content, media_type in (
+            ("/", with_page, "text/html"),
+            ("/assets/hls.light.min.js", with_script, "text/javascript"),
+        ):
+            response = client.get(url)
+            assert response.status_code == 200
+            assert response.content == content
+            assert response.headers["content-type"].startswith(media_type)
 
 
 def test_cursor_refresh_uses_decrypted_access_token(tmp_path, monkeypatch):

@@ -19,7 +19,7 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 
 from .core import STATES, TZ, Store, attendance
@@ -188,7 +188,11 @@ def snapshot():
 
 @asynccontextmanager
 async def lifespan(app):
-    """管理连接和推送任务。@param app 服务 @author Kai @date 2026/10/23 15:51"""
+    """预读静态资源并管理推送任务。@param app 服务 @author Kai @date 2026/12/17 17:38"""
+    # 单文件 EXE 从临时目录解包。启动时读入内存，避免运行期间文件失效影响看板。
+    static_root = ROOT / "static"
+    app.state.dashboard_page = (static_root / "index.html").read_bytes()
+    app.state.hls_script = (static_root / "vendor" / "hls.light.min.js").read_bytes()
     app.state.clients = set()
     task = asyncio.create_task(broadcast())
     # 独立任务不阻塞两秒广播，退出时取消查询并回收子进程。
@@ -247,20 +251,21 @@ async def authenticate(request: Request, call_next):
 
 
 @app.get("/")
-async def index():
-    """返回独立页面。@return HTML @author Kai @date 2026/10/23 15:51"""
-    return FileResponse(ROOT / "static" / "index.html")
+async def index(request: Request):
+    """从内存返回看板首页。@param request 当前请求 @return HTML @author Kai @date 2026/12/17 17:38"""
+    return Response(request.app.state.dashboard_page, media_type="text/html")
 
 
 @app.get("/assets/hls.light.min.js")
-async def hls_player_library():
-    """提供内置的 HLS 播放库，手机可以直接从看板加载。
+async def hls_player_library(request: Request):
+    """从内存提供 HLS 播放库。
 
-    @return 打包内的播放器脚本
+    @param request 当前请求
+    @return 播放器脚本
     @author Kai
-    @date 2026/12/17 12:25
+    @date 2026/12/17 17:38
     """
-    return FileResponse(ROOT / "static" / "vendor" / "hls.light.min.js", media_type="text/javascript")
+    return Response(request.app.state.hls_script, media_type="text/javascript")
 
 
 @app.get("/api/{resource}")

@@ -289,19 +289,26 @@ def sanitize_command(command):
 
 
 def effective_sources(configured) -> list[dict]:
-    """没有自定义列表时用已校验的默认画面，并丢掉无法安全播放的项。"""
+    """读取已启用的轮播画面，没有自定义列表时使用默认画面。
+
+    @param configured 已保存的画面列表
+    @return 可播放的已启用画面
+    @author Kai
+    @date 2026/12/23 11:37
+    """
     if not isinstance(configured, list) or not configured:
         chosen = DEFAULT_AMBIENT_SOURCES
     else:
         chosen = configured
     safe = []
     for item in chosen:
-        if not isinstance(item, dict):
+        if not isinstance(item, dict) or item.get("enabled") is False:
             continue
         source = sanitize_source(item)
         if source:
             safe.append(source)
-    return safe or list(DEFAULT_AMBIENT_SOURCES)
+    # 自定义列表全部停用时保持空列表，不自动恢复默认直播。
+    return safe
 
 
 def _open(url: str, timeout: float, proxy: str | None = None):

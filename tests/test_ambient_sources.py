@@ -8,6 +8,17 @@ from ambient_sources import effective_sources, parse_sources
 
 
 class AmbientSourceParseTest(unittest.TestCase):
+    def test_disabled_sources_are_excluded_without_resuming_defaults(self) -> None:
+        """验证旧配置默认启用，同时支持整份自定义列表停用。
+
+        @author Kai
+        @date 2026/12/23 11:37
+        """
+        old = {"title": "旧直播", "type": "youtube", "video_id": "BVKRAzTSnB0"}
+        disabled = {**old, "title": "暂时停用", "enabled": False}
+        self.assertEqual([source["title"] for source in effective_sources([old, disabled])], ["旧直播"])
+        self.assertEqual(effective_sources([disabled]), [])
+
     def test_empty_text_uses_checked_defaults(self) -> None:
         sources, errors = parse_sources("")
         self.assertEqual(sources, [])

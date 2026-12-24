@@ -3,8 +3,40 @@
 """画面配置解析。"""
 
 import unittest
+from unittest.mock import Mock, patch
 
-from ambient_sources import effective_sources, parse_sources
+from ambient_sources import check_source, effective_sources, parse_sources
+
+
+class AmbientSourceHealthTest(unittest.TestCase):
+    def _response(self, body: bytes):
+        response = Mock()
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        response.status = 200
+        response.read.return_value = body
+        return response
+
+    def test_bilibili_replay_is_not_treated_as_live(self):
+        response = self._response(b'{"data":{"live_status":2}}')
+        with patch("ambient_sources._open", return_value=response):
+            self.assertEqual(check_source({"type": "bilibili", "room_id": "123"}), "当前未开播")
+
+    def test_youtube_embed_must_be_live_now(self):
+        response = self._response(b'{"playabilityStatus":{"status":"OK"},"videoDetails":{"isLiveContent":true}}')
+        with patch("ambient_sources._open", return_value=response):
+            self.assertEqual(
+                check_source({"type": "youtube", "video_id": "BVKRAzTSnB0"}),
+                "YouTube 当前未开播或不是实时直播",
+            )
+
+    def test_youtube_unplayable_video_is_rejected(self):
+        response = self._response(b'{"playabilityStatus":{"status":"ERROR"},"isLiveNow":true}')
+        with patch("ambient_sources._open", return_value=response):
+            self.assertEqual(
+                check_source({"type": "youtube", "video_id": "BVKRAzTSnB0"}),
+                "YouTube 当前不可播放",
+            )
 
 
 class AmbientSourceParseTest(unittest.TestCase):

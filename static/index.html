@@ -477,11 +477,16 @@ body.task-video-mode #ambientPlayerWrap { flex:none; width:100%; aspect-ratio:16
     function activeSources() {
         const list = data?.attendance?.display?.desk_hub_ambient_sources;
         if (!Array.isArray(list)) return [];
-        return list.filter((item) => item && item.title && (
-            (item.type === "youtube" && (item.video_id || item.channel_id)) ||
-            (["bilibili", "douyin", "huya", "douyu"].includes(item.type) && item.room_id) ||
-            ((item.type === "image" || item.type === "page") && String(item.url || "").startsWith("https://"))
-        ));
+        return list.filter((item) => {
+            if (!item || !item.title) return false;
+            const valid = (item.type === "youtube" && (item.video_id || item.channel_id)) ||
+                (["bilibili", "douyin", "huya", "douyu"].includes(item.type) && item.room_id) ||
+                ((item.type === "image" || item.type === "page") && String(item.url || "").startsWith("https://"));
+            if (!valid) return false;
+            const key = [item.type, item.video_id || "", item.channel_id || "", item.room_id || "", item.url || ""].join("|");
+            const health = data?.ambient_health?.[key];
+            return !health || health.ok !== false;
+        });
     }
     function updateAmbientTimes() {
         const attendance = data?.attendance;

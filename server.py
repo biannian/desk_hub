@@ -23,6 +23,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 
 from .core import STATES, TZ, Store, attendance
+from .ambient_sources import check_source, effective_sources
 from .cursor_quota import CursorQuota
 from .local_codex import LocalCodex
 from .local_cursor import LocalCursor
@@ -180,7 +181,9 @@ def snapshot():
     elif CURSOR_QUOTA.status == "unavailable" and not CURSOR_QUOTA.snapshot.get("limits"):
         cursor_adapter = "本机日志监听 · 额度暂不可用"
     stored = STORE.snapshot()
-    return {"usage": usage, "usages": usages, "providers": enabled, "attendance": attendance(SOURCE),
+    attendance_data = attendance(SOURCE)
+    return {"usage": usage, "usages": usages, "providers": enabled, "attendance": attendance_data,
+            "ambient_health": getattr(app.state, "ambient_health", {}),
             "agents": visible_tasks(stored["agents"], enabled), "events": visible_tasks(stored["events"], enabled),
             "server_time": datetime.now(TZ).isoformat(),
             "adapters": {"cursor": cursor_adapter, "codex": "本机日志监听" if "codex" in enabled else "已关闭", "chatgpt": "未接入"}}
@@ -194,7 +197,9 @@ async def lifespan(app):
     app.state.dashboard_page = (static_root / "index.html").read_bytes()
     app.state.hls_script = (static_root / "vendor" / "hls.light.min.js").read_bytes()
     app.state.clients = set()
+    app.state.ambient_health = {}
     task = asyncio.create_task(broadcast())
+    ambient_task = asyncio.create_task(check_ambient_sources())
     # 独立任务不阻塞两秒广播，退出时取消查询并回收子进程。
     # @author Kai @date 2026/11/03 14:00
     quota_task = asyncio.create_task(QUOTA.run())
@@ -203,12 +208,42 @@ async def lifespan(app):
         yield
     finally:
         task.cancel()
+        ambient_task.cancel()
         quota_task.cancel()
         cursor_quota_task.cancel()
-        for pending in (task, quota_task, cursor_quota_task):
+        for pending in (task, ambient_task, quota_task, cursor_quota_task):
             with suppress(asyncio.CancelledError):
                 await pending
 
+
+
+async def check_ambient_sources():
+    """后台定时检查环境画面；不可用资源不下发给播放器，恢复后自动重新启用。"""
+    while True:
+        try:
+            display = (attendance(SOURCE) or {}).get("display") or {}
+            sources = effective_sources(display.get("desk_hub_ambient_sources"))
+            results = await asyncio.gather(
+                *(asyncio.to_thread(check_source, source, 8) for source in sources),
+                return_exceptions=True,
+            )
+            health = {}
+            for source, result in zip(sources, results):
+                key = ambient_source_key(source)
+                status = str(result) if not isinstance(result, BaseException) else "检查失败"
+                # 只有确认正在直播的直播源，或能正常返回图片的静态源才保留。
+                ok = status == "正在直播" or status == "可以打开"
+                health[key] = {"ok": ok, "status": status, "checked_at": datetime.now(TZ).isoformat()}
+            app.state.ambient_health = health
+        except Exception:
+            # 检查异常不清空上一次结果，避免网络短暂波动导致全部资源闪断。
+            pass
+        await asyncio.sleep(600)
+
+
+def ambient_source_key(source: dict) -> str:
+    """为同一资源生成稳定键，供健康状态与前端列表关联。"""
+    return "|".join(str(source.get(key) or "") for key in ("type", "video_id", "channel_id", "room_id", "url"))
 
 
 async def broadcast():

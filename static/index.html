@@ -474,6 +474,9 @@ body.task-video-mode #ambientPlayerWrap { flex:none; width:100%; aspect-ratio:16
             rotateMs: (Number.isFinite(rotate) ? Math.max(1, Math.min(60, rotate)) : 8) * 60 * 1000,
         };
     }
+    function ambientSourceKey(item) {
+        return [item.type, item.video_id || "", item.channel_id || "", item.room_id || "", item.url || ""].join("|");
+    }
     function activeSources() {
         const list = data?.attendance?.display?.desk_hub_ambient_sources;
         if (!Array.isArray(list)) return [];
@@ -483,8 +486,7 @@ body.task-video-mode #ambientPlayerWrap { flex:none; width:100%; aspect-ratio:16
                 (["bilibili", "douyin", "huya", "douyu"].includes(item.type) && item.room_id) ||
                 ((item.type === "image" || item.type === "page") && String(item.url || "").startsWith("https://"));
             if (!valid) return false;
-            const key = [item.type, item.video_id || "", item.channel_id || "", item.room_id || "", item.url || ""].join("|");
-            const health = data?.ambient_health?.[key];
+            const health = data?.ambient_health?.[ambientSourceKey(item)];
             return !health || health.ok !== false;
         });
     }
@@ -781,7 +783,13 @@ body.task-video-mode #ambientPlayerWrap { flex:none; width:100%; aspect-ratio:16
             ambientIdleSince = null;
         }
         const prefs = ambientPrefs();
-        const hasSources = activeSources().length > 0;
+        const availableSources = activeSources();
+        const hasSources = availableSources.length > 0;
+        if (currentAmbientSource && !availableSources.some(item => ambientSourceKey(item) === ambientSourceKey(currentAmbientSource))) {
+            // 当前直播被定时检查判定为未开播/不可用，立即销毁播放器并跳过。
+            currentAmbientSource = null;
+            stopAmbientPlayer();
+        }
         if (ambientManualPlay && (hasSources || currentAmbientSource)) {
             enterAmbientMode(undefined, holdTaskPage);
             return;

@@ -348,8 +348,7 @@ def check_source(source: dict, timeout: float = 8) -> str:
             status = int((payload.get("data") or {}).get("live_status") or 0)
             if status == 1:
                 return "正在直播"
-            if status == 2:
-                return "正在轮播，不一定是实时画面"
+            # 轮播不是实时直播，按环境画面规则视为未开播。
             return "当前未开播"
         if kind == "youtube":
             video_id = source.get("video_id")
@@ -360,9 +359,16 @@ def check_source(source: dict, timeout: float = 8) -> str:
                 url = f"https://www.youtube-nocookie.com/embed/live_stream?channel={channel_id}"
             with _open(url, timeout, "http://127.0.0.1:7897") as response:
                 status = getattr(response, "status", 200)
+                body = response.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
             if status and int(status) >= 400:
                 return f"嵌入页打不开（{status}）。请确认代理放行 youtube.com 和 googlevideo.com"
-            return "嵌入页可以打开，播放按 1080p 请求。手机也要让这两个域名走代理"
+            # HTTP 200 只代表嵌入壳可访问，不代表直播正在播。
+            playability = re.search(r'"playabilityStatus"\s*:\s*\{\s*"status"\s*:\s*"([^"]+)"', body)
+            if playability and playability.group(1) != "OK":
+                return "YouTube 当前不可播放"
+            if not re.search(r'"isLiveNow"\s*:\s*true', body):
+                return "YouTube 当前未开播或不是实时直播"
+            return "正在直播"
         if kind == "douyin":
             url = f"https://live.douyin.com/{source.get('room_id')}"
             with _open(url, timeout) as response:

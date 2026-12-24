@@ -231,8 +231,19 @@ async def check_ambient_sources():
             for source, result in zip(sources, results):
                 key = ambient_source_key(source)
                 status = str(result) if not isinstance(result, BaseException) else "检查失败"
-                # 只有确认正在直播的直播源，或能正常返回图片的静态源才保留。
-                ok = status == "正在直播" or status == "可以打开"
+                # 明确不可用才隐藏；对暂不支持主动识别直播状态的平台保持 unknown，
+                # 避免把抖音/虎牙/斗鱼等可播放来源误判为离线。
+                unavailable = (
+                    status.startswith(("当前未开播", "YouTube 当前不可播放",
+                                       "YouTube 当前未开播", "打不开：", "打开失败",
+                                       "嵌入页打不开", "媒体流已结束", "打开了，但不是图片"))
+                )
+                if status == "正在直播" or status == "可以打开":
+                    ok = True
+                elif unavailable:
+                    ok = False
+                else:
+                    ok = None
                 health[key] = {"ok": ok, "status": status, "checked_at": datetime.now(TZ).isoformat()}
             app.state.ambient_health = health
         except Exception:

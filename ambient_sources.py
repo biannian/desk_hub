@@ -385,10 +385,19 @@ def check_source(source: dict, timeout: float = 8) -> str:
         with _open(url, timeout) as response:
             content_type = response.headers.get("Content-Type", "")
             status = getattr(response, "status", 200)
-        if kind == "image" and "image" not in content_type:
-            return f"打开了，但不是图片（{content_type or '未知类型'}）"
+            body = response.read(512 * 1024) if kind == "page" else b""
         if status and int(status) >= 400:
             return f"打开失败（{status}）"
-        return "可以打开"
+        if kind == "image":
+            if "image" not in content_type:
+                return f"打开了，但不是图片（{content_type or '未知类型'}）"
+            return "可以打开"
+        if kind == "page" and urlsplit(url).path.lower().endswith(".m3u8"):
+            playlist = body.decode("utf-8", errors="replace")
+            if not playlist.lstrip().startswith("#EXTM3U") or "#EXT-X-ENDLIST" in playlist:
+                return "媒体流已结束或播放列表无效"
+            return "正在直播"
+        # 普通网页、平台嵌入页返回 200 不等于直播有流，不能当作可播放。
+        return "页面可访问，但无法确认直播状态"
     except (OSError, urllib.error.URLError, ValueError, TimeoutError) as exc:
         return f"打不开：{exc}"
